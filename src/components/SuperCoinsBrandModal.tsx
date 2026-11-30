@@ -18,6 +18,8 @@ import RedeemWebsiteCta from "@/components/RedeemWebsiteCta";
 import superCoinIcon from "@/assets/SuperCOin-removebg-preview.png";
 import scScrollableNewImg from "@/assets/ScScrollableNew.png";
 import type { OrderRequest } from "@/types/cart";
+import { brandApi } from "@/lib/valuedesignApi";
+import { fullCoinsRequired, percentFromMultiplier } from "@/lib/fullCoinPay";
 
 type Props = {
   open: boolean;
@@ -166,8 +168,35 @@ export default function SuperCoinsBrandModal({ open, brandId, onClose }: Props) 
   const cashEarnFullBurn = isCashEarn && selectedBrandShare === 100;
   const directFlow = (isCashEarn && !cashEarnFullBurn) || isSplit;
 
+  // A CASH_EARN brand at share 100 is priced by its own supercoin_multiplier (database), the same price the
+  // Cart and Buy Now show, not by the shared SuperCoin-voucher rate. SC_ONLY brands and the SuperCoin
+  // voucher itself keep the shared rate. Until the multiplier loads the shared rate is shown; the server
+  // accepts either count and follows whichever was held.
+  const [brandMultiplier, setBrandMultiplier] = useState<number | null>(null);
+  useEffect(() => {
+    setBrandMultiplier(null);
+    if (!open || !brand?.BrandId || !cashEarnFullBurn || brand.BrandId === SUPERCOIN_FEATURED_BRAND_ID) return;
+    let cancelled = false;
+    brandApi
+      .post<{ supercoinMultiplier?: string | number } | null>(`/brands/${brand.BrandId}`, {})
+      .then((r) => {
+        const m = Number(r?.data?.supercoinMultiplier);
+        if (!cancelled && m) setBrandMultiplier(m);
+      })
+      .catch(() => {
+        /* keep the shared rate */
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [open, brand?.BrandId, cashEarnFullBurn]);
+  const brandCoinPercent = brandMultiplier === null ? null : percentFromMultiplier(brandMultiplier);
+
   const totalVoucherValue = amount * quantity;
-  const superCoinsRequired = calculateSuperCoinsRequired(totalVoucherValue);
+  const superCoinsRequired =
+    cashEarnFullBurn && brandCoinPercent !== null
+      ? fullCoinsRequired(totalVoucherValue, brandCoinPercent)
+      : calculateSuperCoinsRequired(totalVoucherValue);
   const isAmountValid = amount >= min && amount <= max;
   const isFivePercentEarnSku =
     ["EGCGBFKC002", "EGCGBFKSCR001"].includes(String(brand?.BrandCode || "").trim().toUpperCase());
@@ -180,7 +209,7 @@ export default function SuperCoinsBrandModal({ open, brandId, onClose }: Props) 
   const superCoinsEarnPotential = qualifiesForSuperCoinEarn
     ? Math.round(Math.min(totalVoucherValue * (earnPercentSpecialSku / 100), SUPERCOIN_EARN_CAP) * 100) / 100
     : 0;
-  const hasEnoughCoins = isAmountValid && canAffordVoucher(superCoinState.balance, totalVoucherValue);
+  const hasEnoughCoins = isAmountValid && superCoinsRequired > 0 && superCoinState.balance >= superCoinsRequired;
   const cashEarnCoins = isAmountValid && cashEarnPercent > 0
     ? Math.round(totalVoucherValue * cashEarnPercent) / 100
     : 0;

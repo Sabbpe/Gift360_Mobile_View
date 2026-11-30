@@ -51,7 +51,9 @@ import SuperCoinOTPModal, {
   type SuperCoinHoldContext,
 } from "@/components/SuperCoinOTPModal";
 import SuperCoinRedeemedModal from "@/components/SuperCoinRedeemedModal";
+import { canPayFullWithCoins, fullCoinsRequired, percentFromMultiplier } from "@/lib/fullCoinPay";
 import {
+  burnSuperCoinOrder,
   cancelSuperCoinHold,
   normalizeMobileToE164,
   fetchSuperCoinConfig,
@@ -1363,6 +1365,31 @@ const scBalance = useStoredSuperCoinBalance(user?.clientId, user?.mobile);
   const displaySCDeduction = superCoinDeduction > 0 ? superCoinDeduction : scPreviewDeduction;
   const displayRedeem = walletDeduction + displaySCDeduction;
   const displayCash = Math.max(0, couponAdjustedAmount - displayRedeem);
+
+  // "Pay with SuperCoins": a one-voucher cart whose brand is 100% SuperCoins
+  // (database share 100) and whose coins cover the whole price. There is no
+  // cash to pay, so the cash gateway is skipped and the order is settled with
+  // the held coins (burn-and-order). Everything is read from the database:
+  // the brand's share and its own multiplier. Carts with several vouchers
+  // keep the old behaviour.
+  const cartCoinPercent =
+    cartItems.length === 1 ? percentFromMultiplier(brandSupercoinMultiplierMap[cartItems[0].brandId] ?? NaN) : null;
+  const cartCoinsRequired = cartCoinPercent === null ? 0 : fullCoinsRequired(subtotal, cartCoinPercent);
+  const cartCoinsOnly =
+    inSuperCoinMode &&
+    discountsLoaded &&
+    cartItems.length === 1 &&
+    couponDiscount <= 0 &&
+    canPayFullWithCoins({
+      sharePercent: brandShareMap[cartItems[0].brandId] ?? null,
+      cashDue: displayCash,
+      walletDeduction,
+      requiredCoins: cartCoinsRequired,
+      balance: superCoinState.balance,
+    });
+  // Coins already held (OTP done) for exactly the whole price: ready to settle.
+  const cartCoinsReady =
+    cartCoinsOnly && superCoinAuthorized && Math.round(superCoinHoldContext?.amount ?? 0) === cartCoinsRequired;
   const displayFee = useMethodFee
     ? computeMethodFee(activePaymentMethod, displayCash)
     : Number(Math.min(subtotal * FEE_PERCENT, FEE_MAX).toFixed(2));
@@ -1579,6 +1606,48 @@ const scBalance = useStoredSuperCoinBalance(user?.clientId, user?.mobile);
   const payViaRef = useRef<"easebuzz" | "choose">("easebuzz");
 
   // Step 1: Create Order in Database
+  // Settle a fully-covered cart with the held SuperCoins (no cash payment).
+  const payCartWithCoins = async () => {
+    try {
+      setPaymentSheetOpen(true);
+      const orderContext = await ensureOrder();
+      const result = await burnSuperCoinOrder({
+        orderNumber: orderContext.orderNumber,
+        displayName: cartItems[0]?.brandName || "Gift360 Voucher",
+        amount: subtotal,
+        clientId: user!.clientId,
+      });
+      if (result?.success === false) {
+        const code = result.errorCode || result.error;
+        await unholdSuperCoin(orderContext.orderNumber);
+        setPaymentSheetOpen(false);
+        toast({
+          title:
+            code === "VOUCHER_CONVERSION_FAILED" ? "Voucher could not be issued" : "SuperCoin payment failed",
+          description:
+            code === "VOUCHER_CONVERSION_FAILED"
+              ? "Your coins have been refunded."
+              : result.message || "Please try again.",
+          variant: "destructive",
+        });
+        return;
+      }
+      // Done: stop the "release hold on leaving" safety nets, empty the cart, show the order.
+      paymentInFlightRef.current = true;
+      await cancelSuperCoinHoldIfNeeded(orderContext.orderNumber);
+      clearCart();
+      setLocation(result?.orderId ? `/orders/${result.orderId}` : "/my-orders");
+    } catch (error) {
+      await unholdSuperCoin();
+      setPaymentSheetOpen(false);
+      toast({
+        title: "SuperCoin payment failed",
+        description: getErrorMessage(error, "Please try again."),
+        variant: "destructive",
+      });
+    }
+  };
+
   const handlePayNow = async (gateway: "ntt" | "easebuzz" | "choose") => {
     if (!isAuthenticated) {
       toast({
@@ -1596,6 +1665,11 @@ const scBalance = useStoredSuperCoinBalance(user?.clientId, user?.mobile);
         description: "User client ID not found. Please login again.",
         variant: "destructive",
       });
+      return;
+    }
+
+    if (cartCoinsReady) {
+      await payCartWithCoins();
       return;
     }
 
@@ -1638,6 +1712,11 @@ const scBalance = useStoredSuperCoinBalance(user?.clientId, user?.mobile);
   const onBuyNow = () => {
     if (!isAuthenticated) {
       void handlePayNow("easebuzz");
+      return;
+    }
+    if (cartCoinsReady) {
+      // Coins already cover everything: nothing to choose, go straight to settling.
+      void handlePayNow("choose");
       return;
     }
     setPayOpen(true);
@@ -2545,7 +2624,7 @@ const scBalance = useStoredSuperCoinBalance(user?.clientId, user?.mobile);
                     onClick={onBuyNow}
                     disabled={isProcessing || cartItems.length === 0}
                   >
-                    Buy Now
+                    {cartCoinsReady ? "Pay with SuperCoins" : "Buy Now"}
                   </button>
                 </CardContent>
               </Card>
@@ -2676,7 +2755,7 @@ const scBalance = useStoredSuperCoinBalance(user?.clientId, user?.mobile);
               disabled={isProcessing}
               className="cart-gradient-fill h-11 w-[140px] shrink-0 rounded-full text-[15px] font-bold shadow-md shadow-[rgba(108,92,231,0.25)] transition-all active:scale-[0.97] disabled:opacity-50"
             >
-              Buy Now
+              {cartCoinsReady ? "Pay with SuperCoins" : "Buy Now"}
             </button>
           </div>
         </div>
@@ -2726,9 +2805,13 @@ const scBalance = useStoredSuperCoinBalance(user?.clientId, user?.mobile);
       <AlertDialog open={scPromptOpen} onOpenChange={setScPromptOpen}>
         <AlertDialogContent>
           <AlertDialogHeader>
-            <AlertDialogTitle>Use {selectedSCCoins} SuperCoins?</AlertDialogTitle>
+            <AlertDialogTitle>
+              {cartCoinsOnly ? `Pay with ${cartCoinsRequired} SuperCoins?` : `Use ${selectedSCCoins} SuperCoins?`}
+            </AlertDialogTitle>
             <AlertDialogDescription>
-              Save ₹{scPreviewDeduction.toFixed(2)} now. We'll confirm with a quick Flipkart OTP, then you pay the remaining ₹{displayTotal.toFixed(2)}.
+              {cartCoinsOnly
+                ? "We'll confirm with a quick Flipkart OTP and buy your voucher with SuperCoins. No cash is charged."
+                : `Save ₹${scPreviewDeduction.toFixed(2)} now. We'll confirm with a quick Flipkart OTP, then you pay the remaining ₹${displayTotal.toFixed(2)}.`}
             </AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>
@@ -2740,7 +2823,7 @@ const scBalance = useStoredSuperCoinBalance(user?.clientId, user?.mobile);
                 void handlePayNow(payViaRef.current);
               }}
             >
-              Pay without coins
+              {cartCoinsOnly ? "Pay with cash instead" : "Pay without coins"}
             </AlertDialogCancel>
             <AlertDialogAction
               onClick={() => {
@@ -2750,7 +2833,7 @@ const scBalance = useStoredSuperCoinBalance(user?.clientId, user?.mobile);
                 void openSuperCoinFlow();
               }}
             >
-              Burn coins and pay
+              {cartCoinsOnly ? "Pay with coins" : "Burn coins and pay"}
             </AlertDialogAction>
           </AlertDialogFooter>
         </AlertDialogContent>
