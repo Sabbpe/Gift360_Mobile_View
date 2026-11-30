@@ -9,11 +9,13 @@ import { Textarea } from "@/components/ui/textarea";
 import { Label }    from "@/components/ui/label";
 import {
   Gift, Sparkles, X, Loader2, AlertCircle, Camera, Video, Trash2, User,
-  Mail, MessageCircle,
+  Mail, MessageCircle, Coins,
 } from "lucide-react";
 import { getMediaUploadUrl } from "@/api/giftingApi";
 import { useAuthContext } from "@/contexts/AuthContext";
 import type { DeliveryChannel } from "@/types/order";
+import GiftingRewardBanner from "@/components/GiftingRewardBanner";
+import { useGiftRewardConfig, isGiftRewardEligible } from "@/hooks/useGiftRewardConfig";
 
 type GateStep = "choice" | "gift_form";
 
@@ -61,6 +63,9 @@ export function ScratchGate({
   const fileInputRef = useRef<HTMLInputElement>(null);
 
   const isLoading = isScratchLoading || isGiftLoading || isUploadingMedia;
+  // Switched by the server (database flag 'gift.reward'). Only vouchers that qualify get the offer.
+  const giftRewardConfig = useGiftRewardConfig();
+  const rewardCoins = isGiftRewardEligible(giftRewardConfig, voucherAmount) ? giftRewardConfig.coins : 0;
 
   const handleOpenChange = (isOpen: boolean) => { if (!isOpen) handleClose(); };
 
@@ -172,7 +177,7 @@ export function ScratchGate({
           {step === "choice" && (
             <ChoiceStep
               onScratch={handleScratchConfirm} onGift={() => setStep("gift_form")} onLater={handleClose}
-              isScratchLoading={isScratchLoading} isLoading={isLoading}
+              isScratchLoading={isScratchLoading} isLoading={isLoading} rewardCoins={rewardCoins}
             />
           )}
           {step === "gift_form" && (
@@ -187,7 +192,7 @@ export function ScratchGate({
               mediaError={mediaError} isUploadingMedia={isUploadingMedia}
               fileInputRef={fileInputRef} onFileSelect={handleFileSelect} onClearMedia={clearMedia}
               onConfirm={handleGiftConfirm} onBack={() => { setStep("choice"); setEmailError(""); setMobileError(""); }}
-              isGiftLoading={isGiftLoading} isLoading={isLoading}
+              isGiftLoading={isGiftLoading} isLoading={isLoading} rewardCoins={rewardCoins}
             />
           )}
         </div>
@@ -198,9 +203,9 @@ export function ScratchGate({
 
 // ── ChoiceStep ────────────────────────────────────────────────────────────────
 
-function ChoiceStep({ onScratch, onGift, onLater, isScratchLoading, isLoading }: {
+function ChoiceStep({ onScratch, onGift, onLater, isScratchLoading, isLoading, rewardCoins }: {
   onScratch: () => void; onGift: () => void; onLater: () => void;
-  isScratchLoading: boolean; isLoading: boolean;
+  isScratchLoading: boolean; isLoading: boolean; rewardCoins: number;
 }) {
   return (
     <div className="space-y-3">
@@ -223,6 +228,12 @@ function ChoiceStep({ onScratch, onGift, onLater, isScratchLoading, isLoading }:
         <div>
           <p className="font-semibold text-slate-800 text-sm">Gift to someone</p>
           <p className="text-xs text-slate-500 mt-0.5">Send via email, WhatsApp, or both</p>
+          {rewardCoins > 0 && (
+            <p data-testid="gift-reward-message" className="mt-1.5 inline-flex items-center gap-1 rounded-full bg-amber-100 px-2 py-0.5 text-[11px] font-bold text-amber-800">
+              <Coins className="h-3 w-3" />
+              Gift and get {rewardCoins} SuperCoins
+            </p>
+          )}
         </div>
       </button>
 
@@ -270,10 +281,12 @@ function GiftFormStep({
   senderName, setSenderName, personalMessage, setPersonalMessage,
   emailError, mobileError, mediaPreview, mediaType, mediaError, isUploadingMedia,
   fileInputRef, onFileSelect, onClearMedia,
-  onConfirm, onBack, isGiftLoading, isLoading,
+  onConfirm, onBack, isGiftLoading, isLoading, rewardCoins,
 }: any) {
   return (
     <div className="space-y-4">
+
+      {rewardCoins > 0 && <GiftingRewardBanner />}
 
       {/* Channel picker */}
       <div className="space-y-1.5">

@@ -13,9 +13,13 @@ import appBanner800 from "@/assets/banners/app-download-banner-800.webp";
 import coinsBanner480 from "@/assets/banners/coins-to-voucher-banner-480.webp";
 import coinsBanner800 from "@/assets/banners/coins-to-voucher-banner-800.webp";
 import SuperCoinIntroModal from "@/components/SuperCoinIntroModal";
+import { useLocation } from "wouter";
+import giftRewardBanner from "@/assets/gifting-reward-banner.webp";
+import { useGiftRewardConfig } from "@/hooks/useGiftRewardConfig";
 
 const PLAY_STORE_URL = "https://play.google.com/store/apps/details?id=com.gift360.gift360";
-const TOTAL_SLIDES = 3;
+// The gifting reward slide, when the server switch is ON, is a fourth slide in front of these.
+const BASE_SLIDES = 3;
 /** Banner is full card width: ~92vw on phones, capped near 520px on wider screens. */
 const BANNER_SIZES = "(max-width: 560px) 92vw, 520px";
 const bannerSrc = (small: string, large: string) => ({ src: small, srcSet: `${small} 480w, ${large} 800w` });
@@ -175,6 +179,13 @@ export default function InstantGiftingBanner({ onPartnerClick }: InstantGiftingB
   const [selectedIndex, setSelectedIndex] = useState(0);
   const intervalRef = useRef<number>(0);
   const userPausedRef = useRef(false);
+  const [, setLocation] = useLocation();
+
+  // Gifting reward slide: shown only while the database flag 'gift.reward' is ON (read from the server).
+  const giftReward = useGiftRewardConfig();
+  const totalSlides = BASE_SLIDES + (giftReward.enabled ? 1 : 0);
+  const totalSlidesRef = useRef(totalSlides);
+  totalSlidesRef.current = totalSlides;
 
   // Quiz slide (commented out): starts the quiz for the logged-in customer. Win = all 5 correct,
   // then buy within 5 minutes and 5 bonus SuperCoins are credited. After a win we send the
@@ -251,7 +262,7 @@ export default function InstantGiftingBanner({ onPartnerClick }: InstantGiftingB
     if (reduced || userPausedRef.current) return;
     intervalRef.current = window.setInterval(() => {
       setSelectedIndex((prev) => {
-        const next = (prev + 1) % TOTAL_SLIDES;
+        const next = (prev + 1) % totalSlidesRef.current;
         scrollTo(next);
         return next;
       });
@@ -275,6 +286,11 @@ export default function InstantGiftingBanner({ onPartnerClick }: InstantGiftingB
     startAutoplay();
     return () => stopAutoplay();
   }, [startAutoplay, stopAutoplay]);
+
+  // If the switch goes OFF while the last slide is showing, go back to the first slide.
+  useEffect(() => {
+    if (selectedIndex >= totalSlides) scrollTo(0);
+  }, [totalSlides, selectedIndex, scrollTo]);
 
   return (
     <section className="relative w-full">
@@ -321,6 +337,19 @@ export default function InstantGiftingBanner({ onPartnerClick }: InstantGiftingB
             scrollbarWidth: "none",
           }}
         >
+          {/* 0 — Gifting reward (only while the server switch is ON). Vouchers live on /orders. */}
+          {giftReward.enabled && (
+            <div className="flex-shrink-0 w-full snap-start aspect-[1376/768]" data-testid="gift-reward-slide">
+              <ImageBannerSlide
+                src={giftRewardBanner}
+                alt={`Send your vouchers as a gift to your loved ones and get +${giftReward.coins} SuperCoins`}
+                callout="Send a gift"
+                onClick={() => setLocation("/orders")}
+                reduced={reduced}
+                eager
+              />
+            </div>
+          )}
           {/* 1 — App download */}
           <div className="flex-shrink-0 w-full snap-start aspect-[1376/768]">
             <ImageBannerSlide
@@ -371,7 +400,7 @@ export default function InstantGiftingBanner({ onPartnerClick }: InstantGiftingB
         </div>
 
         <div className="flex items-center justify-center gap-2 py-2.5">
-          {Array.from({ length: TOTAL_SLIDES }, (_, i) => i).map((i) => (
+          {Array.from({ length: totalSlides }, (_, i) => i).map((i) => (
             <button
               key={i}
               onClick={() => goToSlide(i)}
