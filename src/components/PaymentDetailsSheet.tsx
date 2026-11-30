@@ -36,6 +36,7 @@ import {
 import { fetchPlatformFeeConfig } from "@/api/brandsApi";
 import { fetchOrderDetails } from "@/api/orderApi";
 import {
+  burnSuperCoinOrder,
   cancelSuperCoinHold,
   fetchSuperCoinConfig,
   fetchSuperCoinBrandShares,
@@ -43,6 +44,7 @@ import {
   type SuperCoinIdentity,
 } from "@/api/supercoinApi";
 import { brandApi } from "@/lib/valuedesignApi";
+import { canPayFullWithCoins, fullCoinsRequired, percentFromMultiplier } from "@/lib/fullCoinPay";
 import superCoinIcon from "@/assets/SuperCOin-removebg-preview.png";
 import type { BrandDetailsParsed } from "@/types/brandDetails";
 import { getImageUrl } from "@/utils/imageUrl";
@@ -230,9 +232,12 @@ const scBalance = useStoredSuperCoinBalance(user?.clientId, user?.mobile);
       : null;
 
   const [scCapPercent, setScCapPercent] = useState(20);
+  // True while the customer is on the coins-only ("Pay with SuperCoins") path.
+  const [scCoinsOnlyFlow, setScCoinsOnlyFlow] = useState(false);
   useEffect(() => {
     fetchSuperCoinConfig()
       .then((config) => {
+
         if (typeof config.capPercent === "number" && config.capPercent > 0) {
           setScCapPercent(config.capPercent);
         }
@@ -244,8 +249,11 @@ const scBalance = useStoredSuperCoinBalance(user?.clientId, user?.mobile);
 
   // Per-brand SuperCoin multiplier (coins per ₹1), default 1.25.
   const [scMultiplier, setScMultiplier] = useState(1.25);
+  // The default above is only a placeholder; the coins-only button waits for the brand's real multiplier.
+  const [scMultiplierLoaded, setScMultiplierLoaded] = useState(false);
   useEffect(() => {
     if (!brand?.BrandId) return;
+    setScMultiplierLoaded(false);
     let cancelled = false;
     brandApi
       .post<{ supercoinMultiplier?: string | number } | null>(
@@ -255,6 +263,7 @@ const scBalance = useStoredSuperCoinBalance(user?.clientId, user?.mobile);
       .then((r) => {
         if (!cancelled) {
           setScMultiplier(Number(r?.data?.supercoinMultiplier) || 1.25);
+          setScMultiplierLoaded(Boolean(Number(r?.data?.supercoinMultiplier)));
         }
       })
       .catch(() => {
@@ -285,7 +294,7 @@ const scBalance = useStoredSuperCoinBalance(user?.clientId, user?.mobile);
   // Cart's PaymentFlowSheet loading modal shown while paying.
   const [paymentFlowOpen, setPaymentFlowOpen] = useState(false);
   // Which gateway the customer tapped; the SuperCoin prompt must not switch it.
-  const payViaRef = useRef<"EASEBUZZ" | "CHOOSE">("EASEBUZZ");
+  const payViaRef = useRef<"EASEBUZZ" | "CHOOSE" | "COINS">("EASEBUZZ");
 
   // Coin cap = scCapPercent of the voucher face value, in coins, using the
   // brand's own multiplier (same formula as Cart / backend initHold).
@@ -365,6 +374,22 @@ const scBalance = useStoredSuperCoinBalance(user?.clientId, user?.mobile);
     ? computeMethodFee(activePaymentMethod, displayCash)
     : Number(Math.min(subtotal * FEE_PERCENT, FEE_MAX).toFixed(2));
   const displayTotal = Number((displayCash + displayFee).toFixed(2));
+  // 100%-share brand and the coins chosen cover the whole price: offer a
+  // coins-only purchase instead of the (then disabled) "Pay ₹0.00" button.
+  // Coins for the whole voucher at the brand's own multiplier (what the server also computes).
+  const brandSurchargePercent = scMultiplierLoaded ? percentFromMultiplier(scMultiplier) : null;
+  const coinsOnlyRequired =
+    brandSurchargePercent === null ? 0 : fullCoinsRequired(subtotal, brandSurchargePercent);
+  const fullCoinPay =
+    inSuperCoinMode &&
+    brandSurchargePercent !== null &&
+    canPayFullWithCoins({
+      sharePercent: brandCapShare,
+      cashDue: displayCash,
+      walletDeduction,
+      requiredCoins: coinsOnlyRequired,
+      balance: scState.balance,
+    });
 
   const earnEstimate = useSuperCoinEarnEstimate(
     brand ? [{ brandId: brand.BrandId, lineTotal: subtotal }] : [],
@@ -610,7 +635,59 @@ const scBalance = useStoredSuperCoinBalance(user?.clientId, user?.mobile);
     );
   };
 
-  const doPay = async (choice: 'EASEBUZZ' | 'CHOOSE' = 'EASEBUZZ') => {
+  // Coins-only purchase: the hold is already authorised; settle it through
+  // burn-and-order (no cash gateway, no cash validation).
+  const payWithCoins = async (orderNumber: string) => {
+    try {
+      const result = await burnSuperCoinOrder({
+        orderNumber,
+        displayName: brand?.BrandName || "Gift360 Voucher",
+        amount: subtotal,
+        clientId: user!.clientId,
+      });
+      if (result?.success === false) {
+        const code = result.errorCode || result.error;
+        // After a refund or a rejected request the hold is gone or unusable; release ours too.
+        void unholdSuperCoin();
+        setPaymentFlowOpen(false);
+        setIsProcessing(false);
+        toast({
+          title:
+            code === "VOUCHER_CONVERSION_FAILED"
+              ? "Voucher could not be issued"
+              : "SuperCoin payment failed",
+          description:
+            code === "VOUCHER_CONVERSION_FAILED"
+              ? "Your coins have been refunded."
+              : result.message || "Please try again.",
+          variant: "destructive",
+        });
+        return;
+      }
+      // Done: stop the "release hold on close" safety nets, then show the order.
+      paymentInFlightRef.current = true;
+      scHoldContextRef.current = null;
+      setScHoldContext(null);
+      setScAuthorized(false);
+      setPaymentFlowOpen(false);
+      setIsProcessing(false);
+      navigate(result?.orderId ? `/orders/${result.orderId}` : "/my-orders");
+    } catch (error: any) {
+      void unholdSuperCoin();
+      setPaymentFlowOpen(false);
+      setIsProcessing(false);
+      toast({
+        title: "SuperCoin payment failed",
+        description:
+          error?.response?.data?.message ||
+          error?.message ||
+          "Please try again.",
+        variant: "destructive",
+      });
+    }
+  };
+
+  const doPay = async (choice: 'EASEBUZZ' | 'CHOOSE' | 'COINS' = 'EASEBUZZ') => {
     if (!user?.clientId) {
       toast({
         title: "Login required",
@@ -627,6 +704,10 @@ const scBalance = useStoredSuperCoinBalance(user?.clientId, user?.mobile);
     setPaymentFlowOpen(true);
     try {
       const orderNumber = await ensureOrder();
+      if (choice === 'COINS') {
+        await payWithCoins(orderNumber);
+        return;
+      }
       const validation = await validateOrderMutation.mutateAsync({
         orderNumber,
         cartTotal: subtotal,
@@ -724,6 +805,7 @@ const scBalance = useStoredSuperCoinBalance(user?.clientId, user?.mobile);
   // SuperCoin prompt when coins are selected but not yet authorised).
   const handlePayUsingPressed = () => {
     payViaRef.current = "CHOOSE";
+    setScCoinsOnlyFlow(false);
     if (!user?.clientId) {
       toast({
         description: "Please login to continue payment",
@@ -737,6 +819,26 @@ const scBalance = useStoredSuperCoinBalance(user?.clientId, user?.mobile);
       return;
     }
     void doPay("CHOOSE");
+  };
+
+  // "Pay with SuperCoins": coins cover the whole price. Confirm, take the
+  // Flipkart OTP, then settle with burn-and-order.
+  const handlePayWithCoinsPressed = () => {
+    payViaRef.current = "COINS";
+    setScCoinsOnlyFlow(true);
+    if (!user?.clientId) {
+      toast({
+        description: "Please login to continue payment",
+        variant: "destructive",
+      });
+      window.setTimeout(() => navigate("/login"), 1500);
+      return;
+    }
+    if (!scAuthorized) {
+      setScPromptOpen(true);
+      return;
+    }
+    void doPay("COINS");
   };
 
   const handleScAuthorized = (context: SuperCoinHoldContext) => {
@@ -1810,14 +1912,25 @@ const scBalance = useStoredSuperCoinBalance(user?.clientId, user?.mobile);
                     </div>
                   </div>
 
-                  <PayUsingField
-                    label={activePaymentMethod?.label ?? "UPI"}
-                    subtext={payMethodSubtext(activePaymentMethod?.code)}
-                    amountLabel={`Pay ₹${displayTotal.toFixed(2)}`}
-                    onClick={handlePayUsingPressed}
-                    disabled={isProcessing || displayTotal <= 0}
-                    loading={isProcessing}
-                  />
+                  {fullCoinPay ? (
+                    <PayUsingField
+                      label="SuperCoins"
+                      subtext="Confirm with a Flipkart OTP. No cash needed."
+                      amountLabel={`Pay ${coinsOnlyRequired} coins`}
+                      onClick={handlePayWithCoinsPressed}
+                      disabled={isProcessing}
+                      loading={isProcessing}
+                    />
+                  ) : (
+                    <PayUsingField
+                      label={activePaymentMethod?.label ?? "UPI"}
+                      subtext={payMethodSubtext(activePaymentMethod?.code)}
+                      amountLabel={`Pay ₹${displayTotal.toFixed(2)}`}
+                      onClick={handlePayUsingPressed}
+                      disabled={isProcessing || displayTotal <= 0}
+                      loading={isProcessing}
+                    />
+                  )}
                 </div>
               )}
             </div>
@@ -1842,8 +1955,10 @@ const scBalance = useStoredSuperCoinBalance(user?.clientId, user?.mobile);
             orderNumber={scOrderNumber}
             displayName={user?.name || "Gift360 Checkout"}
             preloadedBalance={scState.balance}
-            maxRedeemable={maxSuperCoinRedeemable}
-            initialCoinAmount={selectedSCCoins}
+            maxRedeemable={
+              scCoinsOnlyFlow ? Math.max(maxSuperCoinRedeemable, coinsOnlyRequired) : maxSuperCoinRedeemable
+            }
+            initialCoinAmount={scCoinsOnlyFlow ? coinsOnlyRequired : selectedSCCoins}
           />
         )}
 
@@ -1860,21 +1975,27 @@ const scBalance = useStoredSuperCoinBalance(user?.clientId, user?.mobile);
         <AlertDialog open={scPromptOpen} onOpenChange={setScPromptOpen}>
           <AlertDialogContent>
             <AlertDialogHeader>
-              <AlertDialogTitle>Use {selectedSCCoins} SuperCoins?</AlertDialogTitle>
+              <AlertDialogTitle>
+                {payViaRef.current === "COINS"
+                  ? `Pay with ${coinsOnlyRequired} SuperCoins?`
+                  : `Use ${selectedSCCoins} SuperCoins?`}
+              </AlertDialogTitle>
               <AlertDialogDescription>
-                Save ₹{scPreviewDeduction.toFixed(2)} now. We'll confirm with a quick
-                Flipkart OTP, then you pay the remaining ₹{displayTotal.toFixed(2)}.
+                {payViaRef.current === "COINS"
+                  ? "We'll confirm with a quick Flipkart OTP and buy your voucher with SuperCoins. No cash is charged."
+                  : `Save ₹${scPreviewDeduction.toFixed(2)} now. We'll confirm with a quick Flipkart OTP, then you pay the remaining ₹${displayTotal.toFixed(2)}.`}
               </AlertDialogDescription>
             </AlertDialogHeader>
             <AlertDialogFooter>
               <AlertDialogCancel
                 onClick={() => {
                   setScPromptOpen(false);
+                  if (payViaRef.current === "COINS") return;
                   setScPreviewOff(true);
                   void doPay(payViaRef.current);
                 }}
               >
-                Pay without coins
+                {payViaRef.current === "COINS" ? "Cancel" : "Pay without coins"}
               </AlertDialogCancel>
               <AlertDialogAction
                 onClick={() => {
@@ -1882,7 +2003,7 @@ const scBalance = useStoredSuperCoinBalance(user?.clientId, user?.mobile);
                   void openSuperCoinFlow();
                 }}
               >
-                Burn coins and pay
+                {payViaRef.current === "COINS" ? "Pay with coins" : "Burn coins and pay"}
               </AlertDialogAction>
             </AlertDialogFooter>
           </AlertDialogContent>
