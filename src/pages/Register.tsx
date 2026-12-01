@@ -14,9 +14,6 @@ import {
 import { decodeJwtPayload } from "@/api/authApi";
 import { checkEmail } from "@/api/checkoutApi";
 import { invalidEmailMessage } from "@/components/CheckoutGateDialog";
-import { useReferralConfig } from "@/hooks/useReferralConfig";
-import ReferralCodeField from "@/components/ReferralCodeField";
-import { claimReferralCode } from "@/api/referralApi";
 
 export default function Register() {
   const [, setLocation] = useLocation();
@@ -37,15 +34,6 @@ export default function Register() {
   const [otpMsg, setOtpMsg] = useState("");
   const registerSendOtpMutation = useRegisterSendOtp();
   const registerVerifyOtpMutation = useRegisterVerifyOtp();
-  const referralConfig = useReferralConfig();
-  const [referralCode, setReferralCode] = useState(() => {
-    try {
-      const ref = new URLSearchParams(window.location.search).get("ref") ?? "";
-      return ref.toUpperCase().replace(/[^A-Z0-9]/g, "").slice(0, 16);
-    } catch {
-      return "";
-    }
-  });
   const { setUser } = useAuthContext();
   const { toast } = useToast();
 
@@ -144,15 +132,6 @@ export default function Register() {
         if (data.success && data.token) {
           const payload = decodeJwtPayload(data.token);
           setUser({ name: fullName, email, mobile, token: data.token, clientId: payload.userId ?? "" });
-          if (referralCode.trim()) {
-            void claimReferralCode(referralCode.trim(), data.token)
-              .then((res) => {
-                if (res.success) {
-                  toast({ title: "Referral applied", description: `Your friend earned the referral SuperCoins.`, duration: 3000 });
-                }
-              })
-              .catch(() => {});
-          }
           toast({ title: "Welcome to Gift360!", description: "Account created successfully", duration: 3000 });
           setTimeout(() => setLocation(consumePostLoginRedirect("/")), 400);
         } else {
@@ -255,12 +234,6 @@ export default function Register() {
         </div>
         {mobileError && <p className="text-red-500 text-[11px] mt-0.5 font-medium">{mobileError}</p>}
       </div>
-
-      <ReferralCodeField
-        enabled={referralConfig.enabled}
-        value={referralCode}
-        onChange={setReferralCode}
-      />
 
       {/* Send OTP / OTP verify */}
       {!otpSent ? (

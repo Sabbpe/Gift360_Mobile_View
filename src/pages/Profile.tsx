@@ -9,7 +9,6 @@ import { useToast } from "@/hooks/use-toast";
 import superCoinIcon from "@/assets/SuperCOin-removebg-preview.png";
 import { useEffect, useState } from "react";
 import RewardsTab from "@/components/RewardsTab";
-import ReferralCard from "@/components/ReferralCard";
 import Header from "@/components/Header";
 import { fetchNewOrders } from "@/api/orderApi";
 import { getProfileVerification, updateProfileDetails, type ProfileVerification } from "@/api/profileApi";
@@ -563,8 +562,6 @@ export default function ProfilePage() {
             <p className="mt-1 text-[18px] font-bold text-primary">{profile.isSuperCoinUser ? profile.superCoinBalance.toLocaleString("en-IN") : "0"}</p>
           </div>
         </section>
-
-        <ReferralCard />
 
         {/*
         {showRewards ? (
