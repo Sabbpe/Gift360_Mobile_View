@@ -1636,7 +1636,8 @@ const scBalance = useStoredSuperCoinBalance(user?.clientId, user?.mobile);
       paymentInFlightRef.current = true;
       await cancelSuperCoinHoldIfNeeded(orderContext.orderNumber);
       clearCart();
-      setLocation(result?.orderId ? `/orders/${result.orderId}` : "/my-orders");
+      try { sessionStorage.setItem("justReturnedFromPayment", "true"); } catch {}
+      setLocation("/orders");
     } catch (error) {
       await unholdSuperCoin();
       setPaymentSheetOpen(false);

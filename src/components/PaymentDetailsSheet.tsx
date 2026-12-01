@@ -671,7 +671,8 @@ const scBalance = useStoredSuperCoinBalance(user?.clientId, user?.mobile);
       setScAuthorized(false);
       setPaymentFlowOpen(false);
       setIsProcessing(false);
-      navigate(result?.orderId ? `/orders/${result.orderId}` : "/my-orders");
+      try { sessionStorage.setItem("justReturnedFromPayment", "true"); } catch {}
+      navigate("/orders");
     } catch (error: any) {
       void unholdSuperCoin();
       setPaymentFlowOpen(false);
