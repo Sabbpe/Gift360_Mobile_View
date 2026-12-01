@@ -63,6 +63,7 @@ import { fetchBrandVoucherList, fetchTopBrands, fetchPersonalRecommendations, ty
 import { useAuthContext } from "@/contexts/AuthContext";
 import { useFetchWallet } from "@/hooks/useFetchWallet";
 import { useStoredSuperCoinBalance } from "@/hooks/useStoredSuperCoinBalance";
+import { usePromoFeatures } from "@/hooks/usePromoFeatures";
 import { brandApi } from "@/lib/valuedesignApi";
 
 type BrandItem = {
@@ -177,12 +178,14 @@ function BalanceCard() {
 
 function ActionGrid({ onBuyVoucher, onSuperCoinClick }: { onBuyVoucher: () => void; onSuperCoinClick?: () => void }) {
   const [, setLocation] = useLocation();
+  const promoFeatures = usePromoFeatures();
+  const showRewards = promoFeatures.instagramReelEnabled || promoFeatures.quizEnabled;
   const actions = [
     { label: "Buy Voucher", Icon: Gift, href: "/brands", onClick: onBuyVoucher },
     { label: "Offers Near Me", Icon: Send, href: "/nearby", isNew: true },
     { label: "My Vouchers", Icon: Package, href: "/orders" },
     { label: "Partner with Us", Icon: UserRoundPlus, href: "/distributor" },
-    // { label: "Rewards", Icon: Coins, href: "/rewards" },
+    ...(showRewards ? [{ label: "Rewards", Icon: Coins, href: "/rewards" }] : []),
   ];
 
   return (
@@ -202,7 +205,7 @@ function ActionGrid({ onBuyVoucher, onSuperCoinClick }: { onBuyVoucher: () => vo
           100% { left: 200%; }
         }
       `}</style>
-      <div className="grid grid-cols-4 gap-[8px] pt-[4px]">
+      <div className={`grid ${showRewards ? "grid-cols-5" : "grid-cols-4"} gap-[8px] pt-[4px]`}>
         {actions.map(({ label, Icon, href, onClick, isNew }) => (
           <button key={label} onClick={onClick || (() => setLocation(href))} className="flex flex-col items-center active:scale-95 relative">
             {isNew && (

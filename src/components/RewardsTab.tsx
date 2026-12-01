@@ -2,6 +2,8 @@
 import { useQuery } from "@tanstack/react-query";
 import { CheckCircle2, Clock, Frown, Gift, Instagram, Sparkles, Send } from "lucide-react";
 import { getRewardStatus, QUIZ_SUPERCOIN_REWARD } from "@/api/rewardApi";
+import { submitInstagramStory } from "@/api/storyApi";
+import { usePromoFeatures } from "@/hooks/usePromoFeatures";
 
 function remainingSeconds(expiresAt: string | null): number {
   if (!expiresAt) return 0;
@@ -15,6 +17,7 @@ function formatCountdown(totalSeconds: number): string {
 }
 
 export default function RewardsTab({ clientId }: { clientId: string | undefined }) {
+  const promoFeatures = usePromoFeatures();
   const [secondsLeft, setSecondsLeft] = useState(0);
   const [reelLink, setReelLink] = useState("");
   const [submitting, setSubmitting] = useState(false);
@@ -23,7 +26,7 @@ export default function RewardsTab({ clientId }: { clientId: string | undefined 
   const { data: reward, isLoading } = useQuery({
     queryKey: ["rewardStatus", clientId],
     queryFn: () => getRewardStatus(clientId!),
-    enabled: !!clientId,
+    enabled: promoFeatures.quizEnabled && !!clientId,
     refetchInterval: 10_000,
   });
 
@@ -41,35 +44,40 @@ export default function RewardsTab({ clientId }: { clientId: string | undefined 
 
   const handleStoryReelSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (!promoFeatures.instagramReelEnabled) return;
     if (!reelLink.trim()) return;
 
     setSubmitting(true);
     setSubmitStatus(null);
 
     try {
-      await new Promise((resolve) => setTimeout(resolve, 1000));
-      setSubmitting(false);
+      if (!clientId) throw new Error("Please sign in to submit your Instagram link.");
+      await submitInstagramStory(clientId, reelLink.trim());
       setSubmitStatus({ 
         type: 'success', 
         text: 'Link submitted successfully! Verification in progress.' 
       });
       setReelLink('');
-    } catch (err) {
-      setSubmitting(false);
+    } catch (error) {
       setSubmitStatus({ 
         type: 'error', 
-        text: 'Failed to submit link. Please check the URL and try again.' 
+        text: error instanceof Error ? error.message : 'Failed to submit link. Please check the URL and try again.'
       });
+    } finally {
+      setSubmitting(false);
     }
   };
 
-  if (!clientId || isLoading) {
+  if (!promoFeatures.quizEnabled && !promoFeatures.instagramReelEnabled) return null;
+
+  if (promoFeatures.quizEnabled && (!clientId || isLoading)) {
     return <p className="px-1 text-[13px] text-white/70">Loading rewards…</p>;
   }
 
   return (
     <div className="space-y-4">
-      {!reward?.hasReward ? (
+      {promoFeatures.quizEnabled && (
+        !reward?.hasReward ? (
         <div className="rounded-[12px] border border-white/25 bg-white/12 px-4 py-[18px] text-center">
           <Gift className="mx-auto h-6 w-6 text-white/70" strokeWidth={1.8} />
           <p className="mt-2 text-[13px] font-medium text-white/80">No rewards yet</p>
@@ -117,9 +125,10 @@ export default function RewardsTab({ clientId }: { clientId: string | undefined 
           <p className="mt-1 text-[12px] text-white/70">Return to the payment result to start or continue the quiz.</p>
           <p className="mt-2 text-[12px] font-semibold text-[#FCD34D]">{formatCountdown(secondsLeft)} remaining</p>
         </div>
-      )}
+      ))}
 
       {/* --- STANDOUT STORY & REEL CAMPAIGN CARD --- */}
+      {promoFeatures.instagramReelEnabled && (
       <div className="bg-gradient-to-br from-purple-900/95 via-purple-900/90 to-indigo-950/95 border border-purple-500/40 rounded-2xl p-6 text-white shadow-2xl relative overflow-hidden backdrop-blur-xl">
         <div className="flex items-start justify-between mb-4 relative z-10">
           <div>
@@ -189,6 +198,7 @@ export default function RewardsTab({ clientId }: { clientId: string | undefined 
           SuperCoins are credited after we verify your reel or story is live.
         </p>
       </div>
+      )}
     </div>
   );
 }

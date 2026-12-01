@@ -1,6 +1,7 @@
 import { useQuery } from "@tanstack/react-query";
 import { useAuthContext } from "@/contexts/AuthContext";
 import { getRewardStatus } from "@/api/rewardApi";
+import { usePromoFeatures } from "@/hooks/usePromoFeatures";
 import krishnaImg from "@/assets/krishnauth.png";
 
 type Props = {
@@ -9,16 +10,17 @@ type Props = {
 
 export default function JanmashtamiQuizCallout({ onClick }: Props) {
   const { user } = useAuthContext();
+  const promoFeatures = usePromoFeatures();
 
   const { data: reward } = useQuery({
     queryKey: ["rewardStatus", user?.clientId],
     queryFn: () => getRewardStatus(user!.clientId),
-    enabled: !!user?.clientId,
+    enabled: promoFeatures.quizEnabled && !!user?.clientId,
   });
 
   const alreadyAttempted = !!reward?.hasReward;
 
-  if (alreadyAttempted) return null;
+  if (!promoFeatures.quizEnabled || alreadyAttempted) return null;
 
   return (
     <section className="px-[21px] pt-[14px]">

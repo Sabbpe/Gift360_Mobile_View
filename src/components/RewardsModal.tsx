@@ -12,6 +12,7 @@ import {
   type QuizRewardStatus,
 } from "@/api/rewardApi";
 import { submitInstagramStory } from "@/api/storyApi";
+import { usePromoFeatures } from "@/hooks/usePromoFeatures";
 import JanmashtamiQuizModal from "@/components/JanmashtamiQuizModal";
 import { trackEvent } from "@/lib/analytics";
 
@@ -39,6 +40,7 @@ const INSTAGRAM_URL_RE = /^https?:\/\/([\w-]+\.)*instagram\.com\/.+/i;
 export default function RewardsModal({ open, onClose }: Props) {
   const { user } = useAuthContext();
   const [, setLocation] = useLocation();
+  const promoFeatures = usePromoFeatures();
 
   // ── Quiz state ──
   const [rewardStatus, setRewardStatus] = useState<QuizRewardStatus | null>(null);
@@ -60,11 +62,11 @@ export default function RewardsModal({ open, onClose }: Props) {
     setStoryUrl("");
     setStoryDone(false);
     setStoryError(null);
-    if (!user?.clientId) return;
+    if (!user?.clientId || !promoFeatures.quizEnabled) return;
     getRewardStatus(user.clientId)
       .then(setRewardStatus)
       .catch(() => { /* banner just falls back to the default playable copy */ });
-  }, [open, user?.clientId]);
+  }, [open, user?.clientId, promoFeatures.quizEnabled]);
 
   const quizEarned = rewardStatus?.status === "REDEEMED" || rewardStatus?.status === "CLAIMED";
   const quizWon = rewardStatus?.status === "PENDING"
@@ -72,6 +74,7 @@ export default function RewardsModal({ open, onClose }: Props) {
 
   const handleQuizPlay = useCallback(async () => {
     setQuizNote(null);
+    if (!promoFeatures.quizEnabled) return;
     if (!user?.clientId) { setLocation("/login"); return; }
     if (quizWon) { setLocation("/supercoin-voucher"); return; }
     setQuizBusy(true);
@@ -91,7 +94,7 @@ export default function RewardsModal({ open, onClose }: Props) {
     } finally {
       setQuizBusy(false);
     }
-  }, [user?.clientId, quizWon, setLocation]);
+  }, [promoFeatures.quizEnabled, user?.clientId, quizWon, setLocation]);
 
   const handleQuizClose = useCallback(async () => {
     setQuizOpen(false);
@@ -113,6 +116,7 @@ export default function RewardsModal({ open, onClose }: Props) {
   };
 
   const handleStorySubmit = async () => {
+    if (!promoFeatures.instagramReelEnabled) return;
     if (!user?.clientId) { setLocation("/login"); return; }
     if (!storyUrlValid || storySending) return;
     setStorySending(true);
@@ -140,7 +144,7 @@ export default function RewardsModal({ open, onClose }: Props) {
               <Sparkles className="h-5 w-5 text-amber-300" />
               Rewards
             </h2>
-            <p className="text-sm text-purple-100">Play the quiz and share your story to win SuperCoins</p>
+            <p className="text-sm text-purple-100">Earn SuperCoins with Gift360 reward offers</p>
           </div>
           <button
             onClick={onClose}
@@ -153,10 +157,11 @@ export default function RewardsModal({ open, onClose }: Props) {
 
         <div className="flex-1 overflow-y-auto p-4 space-y-4">
           {/* ── Quiz banner (same look as the home Instant Gifting slide) ── */}
-          <div
-            className="relative w-full flex items-center justify-between px-4 py-4 gap-3 rounded-xl overflow-hidden"
-            style={{ background: "linear-gradient(135deg, #7C3AED 0%, #5B2B99 100%)" }}
-          >
+          {promoFeatures.quizEnabled && (
+            <div
+              className="relative w-full flex items-center justify-between px-4 py-4 gap-3 rounded-xl overflow-hidden"
+              style={{ background: "linear-gradient(135deg, #7C3AED 0%, #5B2B99 100%)" }}
+            >
             <div className="flex-1 min-w-0 space-y-1.5">
               <span className="inline-flex items-center px-2 py-0.5 rounded-md text-[10px] font-bold tracking-wider text-[#5B2B99] bg-[#F7D46B]">
                 QUIZ
@@ -198,13 +203,15 @@ export default function RewardsModal({ open, onClose }: Props) {
             <div className="w-[64px] h-[64px] flex-shrink-0 flex items-center justify-center rounded-full bg-white/15">
               <Coins className="h-8 w-8 text-[#F7D46B]" strokeWidth={1.8} />
             </div>
-          </div>
+            </div>
+          )}
 
           {/* ── Instagram story callout ── */}
-          <div
-            className="relative w-full rounded-xl overflow-hidden"
-            style={{ background: "linear-gradient(135deg, #4C1D95 0%, #6D28D9 55%, #7C3AED 100%)" }}
-          >
+          {promoFeatures.instagramReelEnabled && (
+            <div
+              className="relative w-full rounded-xl overflow-hidden"
+              style={{ background: "linear-gradient(135deg, #4C1D95 0%, #6D28D9 55%, #7C3AED 100%)" }}
+            >
             {/* Decorative gold glow */}
             <div className="pointer-events-none absolute -top-10 -right-10 w-32 h-32 rounded-full bg-[#F7D46B]/20 blur-2xl" />
 
@@ -359,19 +366,28 @@ export default function RewardsModal({ open, onClose }: Props) {
                 </>
               )}
             </div>
-          </div>
+            </div>
+          )}
+
+          {!promoFeatures.quizEnabled && !promoFeatures.instagramReelEnabled && (
+            <p className="rounded-lg bg-gray-50 px-4 py-6 text-center text-sm text-gray-500">
+              No reward offers are available right now. Please check back soon.
+            </p>
+          )}
         </div>
 
         {/* Footer */}
-        <div className="flex-shrink-0 p-3 border-t border-gray-100 text-center">
-          <p className="text-[11px] text-gray-400">
-            SuperCoins are credited after we verify your reel or story is live.
-          </p>
-        </div>
+        {promoFeatures.instagramReelEnabled && (
+          <div className="flex-shrink-0 p-3 border-t border-gray-100 text-center">
+            <p className="text-[11px] text-gray-400">
+              SuperCoins are credited after we verify your reel or story is live.
+            </p>
+          </div>
+        )}
       </div>
 
       {/* Same quiz journey as the home banner */}
-      {quizReward?.publicId && quizReward.quizStartExpiresAt && (
+      {promoFeatures.quizEnabled && quizReward?.publicId && quizReward.quizStartExpiresAt && (
         <JanmashtamiQuizModal
           open={quizOpen}
           onClose={handleQuizClose}

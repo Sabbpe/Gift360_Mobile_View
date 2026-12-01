@@ -2,6 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Dialog, DialogContent } from "@/components/ui/dialog";
 import { Clock, PartyPopper, Globe, Loader2, Gift } from "lucide-react";
 import { useAuthContext } from "@/contexts/AuthContext";
+import { usePromoFeatures } from "@/hooks/usePromoFeatures";
 import {
   completeQuiz,
   getRewardStatus,
@@ -42,6 +43,7 @@ export default function JanmashtamiQuizModal({
   quizStartExpiresAt,
 }: Props) {
   const { user } = useAuthContext();
+  const promoFeatures = usePromoFeatures();
   const [phase, setPhase] = useState<Phase>("language");
   const [selectedLang, setSelectedLang] = useState<QuizLang>("en");
   const [questions, setQuestions] = useState<QuizQuestion[]>([]);
@@ -123,6 +125,7 @@ export default function JanmashtamiQuizModal({
         : "You have used all your tries for today. Come back tomorrow for more.";
 
   const startQuiz = async (lang: QuizLang) => {
+    if (!promoFeatures.quizEnabled) return;
     if (!user?.clientId || !rewardPublicId) {
       setPhase("error");
       return;
@@ -221,6 +224,7 @@ export default function JanmashtamiQuizModal({
   };
 
   return (
+    promoFeatures.quizEnabled &&
     <Dialog open={open} onOpenChange={(value) => !value && close()}>
       <DialogContent className="w-[92vw] max-w-sm overflow-hidden rounded-2xl p-0">
         <button

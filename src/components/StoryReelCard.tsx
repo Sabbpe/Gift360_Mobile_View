@@ -1,14 +1,17 @@
 ﻿import { useState } from "react";
 import { Instagram, Sparkles, ExternalLink, Send } from "lucide-react";
 import { STORY_REEL_CAMPAIGN } from "@/config/rewardsConfig";
+import { usePromoFeatures } from "@/hooks/usePromoFeatures";
 
 export default function StoryReelCard() {
+  const promoFeatures = usePromoFeatures();
   const [reelLink, setReelLink] = useState("");
   const [submitting, setSubmitting] = useState(false);
   const [submitStatus, setSubmitStatus] = useState<{ type: 'success' | 'error'; text: string } | null>(null);
 
   const handleStoryReelSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (!promoFeatures.instagramReelEnabled) return;
     if (!reelLink.trim()) return;
 
     setSubmitting(true);
@@ -32,6 +35,8 @@ export default function StoryReelCard() {
       });
     }
   };
+
+  if (!promoFeatures.instagramReelEnabled) return null;
 
   return (
     <div className="bg-gradient-to-br from-purple-950 via-purple-900 to-indigo-950 border border-purple-500/40 rounded-2xl p-6 text-white shadow-2xl relative overflow-hidden backdrop-blur-xl">

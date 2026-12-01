@@ -9,6 +9,7 @@ import { useToast } from "@/hooks/use-toast";
 import superCoinIcon from "@/assets/SuperCOin-removebg-preview.png";
 import { useEffect, useState } from "react";
 import RewardsTab from "@/components/RewardsTab";
+import { usePromoFeatures } from "@/hooks/usePromoFeatures";
 import Header from "@/components/Header";
 import { fetchNewOrders } from "@/api/orderApi";
 import { getProfileVerification, updateProfileDetails, type ProfileVerification } from "@/api/profileApi";
@@ -273,12 +274,19 @@ function ProfileForm({
   onContactUs: () => void;
   onPartnerUs: () => void;
 }) {
+  const promoFeatures = usePromoFeatures();
+  const showRewardsTab = promoFeatures.instagramReelEnabled || promoFeatures.quizEnabled;
   const [activeTab, setActiveTab] = useState<"profile" | "rewards">(initialTab);
+
+  useEffect(() => {
+    if (!showRewardsTab) setActiveTab("profile");
+    else if (initialTab === "rewards") setActiveTab("rewards");
+  }, [showRewardsTab, initialTab]);
 
   return (
     <section className="-mt-[1px] min-h-[calc(100vh-238px)] rounded-t-[34px] bg-[linear-gradient(180deg,#7357f1_0%,#5040a0_72%,#3b327d_100%)] px-[20px] pb-[18px] pt-[32px] shadow-[0_-10px_24px_rgba(69,55,154,0.16)]">
       <div className="flex gap-2 rounded-[10px] bg-white/10 p-[4px]">
-        {(["profile", "rewards"] as const).map((tab) => (
+        {(["profile", ...(showRewardsTab ? ["rewards" as const] : [])] as const).map((tab) => (
           <button
             key={tab}
             type="button"
