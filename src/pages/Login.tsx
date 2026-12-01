@@ -11,6 +11,9 @@ import {
   savePostLoginRedirect, peekPostLoginRedirect, consumePostLoginRedirect,
   savePrefillMobile, consumePrefillMobile,
 } from "@/lib/postLoginRedirect";
+import { useReferralConfig } from "@/hooks/useReferralConfig";
+import ReferralCodeField from "@/components/ReferralCodeField";
+import { claimReferralCode } from "@/api/referralApi";
 
 export default function Login() {
   const [, setLocation] = useLocation();
@@ -27,6 +30,15 @@ export default function Login() {
   const loginWithOtpMutation = useLoginWithOtp();
   const { user, setUser } = useAuthContext();
   const { toast } = useToast();
+  const referralConfig = useReferralConfig();
+  const [referralCode, setReferralCode] = useState(() => {
+    try {
+      const ref = new URLSearchParams(window.location.search).get("ref") ?? "";
+      return ref.toUpperCase().replace(/[^A-Z0-9]/g, "").slice(0, 16);
+    } catch {
+      return "";
+    }
+  });
 
   // Already logged in (valid, unexpired session): skip the form and go where they were headed.
   // Also covers a fresh OTP login, since setUser() makes `user` non-null.
@@ -123,6 +135,15 @@ export default function Login() {
             name: data.userInfo.name, email: data.userInfo.email, mobile: data.userInfo.mobile,
             token: data.token, clientId: data.userInfo.clientId,
           });
+          if (referralCode.trim()) {
+            void claimReferralCode(referralCode.trim(), data.token)
+              .then((res) => {
+                if (res.success) {
+                  toast({ title: "Referral applied", description: "Your friend earned the referral SuperCoins.", duration: 3000 });
+                }
+              })
+              .catch(() => {});
+          }
           toast({ title: "Welcome back!", description: data.message || "Login successful", duration: 3000 });
           // Redirect happens in the effect above once `user` is set.
         } else { setError(data.message || "OTP login failed"); }
@@ -191,6 +212,12 @@ export default function Login() {
         </div>
         {mobileError && <p className="text-red-500 text-[11px] mt-0.5 font-medium">{mobileError}</p>}
       </div>
+
+      <ReferralCodeField
+        enabled={referralConfig.enabled}
+        value={referralCode}
+        onChange={setReferralCode}
+      />
 
       {/* Send OTP / OTP verify */}
       {!otpSent ? (
