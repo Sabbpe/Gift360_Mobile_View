@@ -94,7 +94,7 @@ export default function PayUsingSheet({
     setLaunchError(null);
     const response = await start();
     if (!response?.deeplink) {
-      setLaunchError("We couldn't start the UPI request. Please try again or pay by card.");
+      setLaunchError("We will be back Shortly");
       return null;
     }
     setQrValue(null);
