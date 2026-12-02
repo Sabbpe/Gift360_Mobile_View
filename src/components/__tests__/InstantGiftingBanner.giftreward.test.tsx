@@ -1,5 +1,7 @@
 import { describe, it, expect, vi, beforeEach, beforeAll } from "vitest";
-import { render, screen, fireEvent } from "@testing-library/react";
+import { render as renderWithTestingLibrary, screen, fireEvent } from "@testing-library/react";
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import type { ReactElement, ReactNode } from "react";
 import InstantGiftingBanner from "../InstantGiftingBanner";
 
 const state = vi.hoisted(() => ({
@@ -26,7 +28,27 @@ beforeEach(() => {
 
 const dots = () => screen.getAllByRole("button", { name: /Go to slide/ });
 
+function render(ui: ReactElement, urls: Record<string, string> = {}) {
+  const client = new QueryClient();
+  client.setQueryData(["page-backdrops"], urls);
+  return renderWithTestingLibrary(ui, {
+    wrapper: ({ children }: { children: ReactNode }) => (
+      <QueryClientProvider client={client}>{children}</QueryClientProvider>
+    ),
+  });
+}
+
 describe("Home carousel and the gifting reward slide", () => {
+  it("uses configured responsive artwork and restores bundled variants on load failure", () => {
+    const small = "https://example.com/app-480.webp";
+    const wide = "https://example.com/app-800.webp";
+    const appBanner = () => screen.getByAltText(/Gift360 is now on Google Play/i);
+    render(<InstantGiftingBanner />, { "gifting-app-480": small, "gifting-app-800": wide });
+    expect(appBanner()).toHaveAttribute("srcset", `${small} 480w, ${wide} 800w`);
+    fireEvent.error(appBanner());
+    expect(appBanner().getAttribute("srcset")).toContain("app-download-banner-800.webp");
+  });
+
   it("switch ON: a gifting slide comes first, and there are four dots", () => {
     render(<InstantGiftingBanner />);
     expect(screen.getByTestId("gift-reward-slide")).toBeInTheDocument();

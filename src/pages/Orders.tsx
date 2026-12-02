@@ -1,3 +1,4 @@
+import PageBackdrop from "@/components/PageBackdrop";
 import { useState, useEffect, useCallback } from "react";
 import { Link, useLocation } from "wouter";
 import Header from "@/components/Header";
@@ -904,7 +905,7 @@ export default function Orders() {
 
   return (
     <div className="min-h-screen flex flex-col relative">
-      <div className="fixed inset-0 z-0" style={{ backgroundColor: "#f3f5f9" }} />
+      <PageBackdrop page="orders" />
       <Header />
       <main className="flex-1 pb-24 md:pb-0 relative z-10">
         <FloatingCoins count={6} />

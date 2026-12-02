@@ -1,4 +1,5 @@
-import { useEffect, useMemo, useRef, useState } from "react";
+import PageBackdrop from "@/components/PageBackdrop";
+import { useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { useLocation } from "wouter";
 import { useToast } from "@/hooks/use-toast";
@@ -43,8 +44,6 @@ import CategoriesBottomSheet from "../components/CategoriesBottomSheet.tsx";
 import InstantGiftingBanner from "@/components/InstantGiftingBanner";
 import SuperCoinsBrandModal, { SUPERCOIN_FEATURED_BRAND_ID } from "@/components/SuperCoinsBrandModal";
 import SuperCoinIntroModal from "@/components/SuperCoinIntroModal";
-import WhatsHotSection, { type MatchedBrand } from "@/components/RecentlyBoughtSection";
-import { cartBrandNames, CartBrandEntry } from "@/data/recentlyBought";
 import { CONVERT_COINS_PATH, isScOnlyBrand } from "@/lib/scOnlyBrands";
 import { Input } from "@/components/ui/input";
 import { useOccasions } from "@/hooks/useOccasions";
@@ -53,6 +52,7 @@ import { useBrandNames } from "@/hooks/useBrandNames";
 import type { Brand } from "@/types/brand";
 import gWord from "@/assets/G word.png";
 import giftCARD from "@/assets/GiftCARD.jpeg";
+import ConfiguredImage from "@/components/ConfiguredImage";
 import giftLogo from "@/assets/Gift.png";
 import superCoinImg from "@/assets/SuperCOin-removebg-preview.png";
 import certfLogo from "@/assets/certf logo.png";
@@ -122,7 +122,7 @@ function BalanceCard() {
   return (
     <section className="absolute left-0 right-0 top-[84px] z-30 mx-auto w-[90%] max-w-[350px] overflow-visible">
       <div className="relative h-[130px] overflow-hidden rounded-[18px] shadow-[0_18px_38px_rgba(27,25,75,0.24)] animate-[float-y_4s_ease-in-out_infinite]">
-        <img loading="lazy" decoding="async" src={giftCARD} alt="" className="absolute inset-0 h-full w-full object-cover object-center pointer-events-none scale-110" />
+        <ConfiguredImage imageKey="wallet-card" decoding="async" src={giftCARD} alt="" className="absolute inset-0 h-full w-full object-cover object-center pointer-events-none scale-110" />
         <div className="relative h-full px-[24px] py-[14px] text-black">
           <p className="text-[13px] font-normal leading-none tracking-[-0.01em] text-black">Your CashBack points</p>
         <div className="relative mt-[12px] flex items-center gap-[14px]">
@@ -911,50 +911,6 @@ function MobileHomeScreen() {
     return () => clearTimeout(t);
   }, []);
 
-  const [topBrandsFromApi, setTopBrandsFromApi] = useState<Brand[]>([]);
-
-  useEffect(() => {
-    fetchTopBrands("top brands").then(setTopBrandsFromApi).catch(() => {});
-  }, []);
-
-  const recentlyBoughtBrands: MatchedBrand[] = useMemo(() => {
-    const normalize = (s: string) => s.toLowerCase().replace(/[^a-z0-9]/g, "");
-    const cartNormMap = new Map<string, CartBrandEntry>();
-    for (const entry of cartBrandNames) {
-      cartNormMap.set(normalize(entry.displayName), entry);
-    }
-
-    return topBrandsFromApi
-      .filter((b) => {
-        const brandNorm = normalize(b.BrandName);
-        for (const [cartNorm] of cartNormMap) {
-          if (
-            brandNorm === cartNorm ||
-            brandNorm.includes(cartNorm) ||
-            cartNorm.includes(brandNorm)
-          ) {
-            return true;
-          }
-        }
-        return false;
-      })
-      .map((b) => {
-        const brandNorm = normalize(b.BrandName);
-        for (const [cartNorm, entry] of cartNormMap) {
-          if (
-            brandNorm === cartNorm ||
-            brandNorm.includes(cartNorm) ||
-            cartNorm.includes(brandNorm)
-          ) {
-            return { ...b, cartMeta: entry };
-          }
-        }
-        return null;
-      })
-      .filter((b): b is MatchedBrand => b !== null)
-      .slice(0, 10);
-  }, [topBrandsFromApi]);
-
   const openStandardPaymentSheet = (brandId: string) => {
     setSheetBrandId(brandId);
     setSheetInitialAmount(undefined);
@@ -1015,9 +971,8 @@ function MobileHomeScreen() {
 
   return (
     <>
-      <Header />
       <main className="min-h-screen w-full overflow-x-hidden pb-[84px] font-body text-[#101010] md:hidden relative">
-        <div className="fixed inset-0 z-0" style={{ backgroundColor: "#f3f5f9" }} />
+        <PageBackdrop page="home" />
         <div className="relative z-10">
         <div className="relative overflow-visible pb-[118px]">
           <HomeHeader onSuperCoinClick={openSuperCoinsModal} />
@@ -1030,9 +985,6 @@ function MobileHomeScreen() {
       <OccasionPicksSections
         onOpenBrand={openTopBrandModal}
       />
-      {/* Rakhi Special Picks (WhatsHotSection) hidden per requirement — code kept for later
-      <WhatsHotSection brands={recentlyBoughtBrands} onOpenBrand={openTopBrandModal} />
-      */}
       <TopBrandsGrid
         onOpenBrand={openTopBrandModal}
       />
@@ -1119,13 +1071,24 @@ function MobileHomeScreen() {
   );
 }
 
+const desktopViewport = "(min-width: 768px)";
+
+function subscribeToViewport(onChange: () => void) {
+  const media = window.matchMedia(desktopViewport);
+  media.addEventListener("change", onChange);
+  return () => media.removeEventListener("change", onChange);
+}
+
+function isDesktopViewport() {
+  return window.matchMedia(desktopViewport).matches;
+}
+
 export default function Home() {
+  const isDesktop = useSyncExternalStore(subscribeToViewport, isDesktopViewport);
   return (
     <>
-      <MobileHomeScreen />
-      <div className="hidden md:block">
-        <Hero />
-      </div>
+      <Header />
+      {isDesktop ? <Hero /> : <MobileHomeScreen />}
     </>
   );
 }

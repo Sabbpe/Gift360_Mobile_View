@@ -16,6 +16,7 @@ import SuperCoinIntroModal from "@/components/SuperCoinIntroModal";
 import { useLocation } from "wouter";
 import giftRewardBanner from "@/assets/gifting-reward-banner.webp";
 import { useGiftRewardConfig } from "@/hooks/useGiftRewardConfig";
+import ConfiguredImage from "@/components/ConfiguredImage";
 
 const PLAY_STORE_URL = "https://play.google.com/store/apps/details?id=com.gift360.gift360";
 // The gifting reward slide, when the server switch is ON, is a fourth slide in front of these.
@@ -81,7 +82,7 @@ function PartnerSlide({ onPartnerClick }: { onPartnerClick?: () => void }) {
         </div>
       </div>
       <div className="relative w-[90px] h-[140px] flex-shrink-0 flex items-center justify-center">
-        <img loading="lazy" decoding="async"
+        <ConfiguredImage imageKey="gifting-partner" loading="lazy" decoding="async"
           src={partnerImg}
           alt="Partner With Us"
           className="w-[80px] h-[80px] object-contain drop-shadow-lg"
@@ -99,6 +100,8 @@ function PartnerSlide({ onPartnerClick }: { onPartnerClick?: () => void }) {
  * prefer reduced motion.
  */
 function ImageBannerSlide({
+  imageKey,
+  wideImageKey,
   src,
   srcSet,
   alt,
@@ -111,6 +114,8 @@ function ImageBannerSlide({
   reduced,
   eager,
 }: {
+  imageKey: string;
+  wideImageKey?: string;
   src: string;
   srcSet?: string;
   alt: string;
@@ -126,7 +131,9 @@ function ImageBannerSlide({
 }) {
   const inner = (
     <>
-      <img
+      <ConfiguredImage
+        imageKey={imageKey}
+        wideImageKey={wideImageKey}
         src={src}
         srcSet={srcSet}
         sizes={srcSet ? BANNER_SIZES : undefined}
@@ -134,6 +141,7 @@ function ImageBannerSlide({
         height={268}
         alt={alt}
         loading={eager ? "eager" : "lazy"}
+        {...(eager ? { fetchpriority: "high" } : {})}
         decoding="async"
         draggable={false}
         className="absolute inset-0 h-full w-full object-cover object-center pointer-events-none select-none"
@@ -341,6 +349,7 @@ export default function InstantGiftingBanner({ onPartnerClick }: InstantGiftingB
           {giftReward.enabled && (
             <div className="flex-shrink-0 w-full snap-start aspect-[1376/768]" data-testid="gift-reward-slide">
               <ImageBannerSlide
+                imageKey="gifting-reward"
                 src={giftRewardBanner}
                 alt={`Send your vouchers as a gift to your loved ones and get +${giftReward.coins} SuperCoins`}
                 callout="Send a gift"
@@ -353,13 +362,15 @@ export default function InstantGiftingBanner({ onPartnerClick }: InstantGiftingB
           {/* 1 — App download */}
           <div className="flex-shrink-0 w-full snap-start aspect-[1376/768]">
             <ImageBannerSlide
+              imageKey="gifting-app-480"
+              wideImageKey="gifting-app-800"
               {...bannerSrc(appBanner480, appBanner800)}
               alt="Gift360 is now on Google Play. Get it on Google Play"
               callout="Get the app"
               calloutPosition="bottom-left"
               href={PLAY_STORE_URL}
               reduced={reduced}
-              eager
+              eager={!giftReward.enabled}
             />
           </div>
           {/* 2 — Quiz (commented out) */}
@@ -385,6 +396,8 @@ export default function InstantGiftingBanner({ onPartnerClick }: InstantGiftingB
           {/* 3 — Convert SuperCoins to vouchers */}
           <div className="flex-shrink-0 w-full snap-start aspect-[1376/768]">
             <ImageBannerSlide
+              imageKey="gifting-coins-480"
+              wideImageKey="gifting-coins-800"
               {...bannerSrc(coinsBanner480, coinsBanner800)}
               alt="Turn SuperCoins into gift vouchers. View the guide"
               callout="How it works"

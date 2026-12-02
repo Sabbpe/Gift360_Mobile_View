@@ -1,21 +1,5 @@
 import { Switch, Route, Router as WouterRouter, useLocation, Redirect } from "wouter";
-import { useState, useEffect } from "react";
-import Login from "@/pages/Login";
-import Register from "@/pages/Register";
-import Home from "./pages/Home";
-import DistributorLandingPage from "./pages/DistributorLandingPage";
-import ResellerLandingPage from "./pages/ResellerLandingPage";
-import ResellerDashboard from "./pages/ResellerDashboard";
-import ResellerCatalog from "./pages/ResellerCatalog";
-import ResellerCart from "./pages/ResellerCart";
-import CorporateLandingPage from "./pages/CorporateLandingPage";
-import Brands from "./pages/Brands";
-import Categories from "./pages/Categories";
-import Offers from "./pages/Offers";
-import VoucherDetails from "./pages/VoucherDetails";
-import Cart from "./pages/Cart";
-import NotFound from "./pages/not-found";
-import BrandDetailsPage from "./pages/BrandDetailsPage";
+import { lazy, Suspense, useState, useEffect } from "react";
 import { Toaster } from "./components/ui/toaster";
 import CheckoutGateDialog from "./components/CheckoutGateDialog";
 import { TooltipProvider } from "./components/ui/tooltip";
@@ -23,37 +7,54 @@ import { ThemeProvider } from "./contexts/SimpleTheme";
 import { GuideProvider } from "./contexts/GuideContext";
 import { useBrowserLocation } from "wouter/use-browser-location";
 import { AuthProvider, useAuthContext } from "./contexts/AuthContext";
-import PaymentResult from "./pages/PaymentResult";
 import { ConfigProvider } from "./contexts/ConfigContext";
-import Orders from "./pages/Orders";
-import MyOrders from "./pages/MyOrders";
-import OrderCheckout from "./pages/OrderCheckout";
-import OrderDetails from "./pages/OrderDetails";
 import SupportChatWidget from "./components/SupportChatWidget";
 import FeedbackOrchestrator from "./components/FeedbackOrchestrator";
-import Privacy from "./pages/Privacy";
-import Terms from "./pages/Terms";
-import Refund from "./pages/Refund";
-import DeleteAccount from "./pages/DeleteAccount";
-import Profile from "./pages/Profile";
-import Notifications from "./pages/Notifications";
-import Nearby from "./pages/Nearby";
-import ForgotPassword from "./pages/ForgotPassword";
-import ResetPassword from "./pages/ResetPassword";
 // import Onboarding from "./pages/Onboarding"; // Onboarding/splash screens disabled
-import BlogPage from "./pages/BlogPage";
-import SingleBlogPage from "./pages/SingleBlogPage";
-import FAQPage from "./pages/FAQPage";
-import FAQTopicPage from "./pages/FAQTopicPage";
-import LoginIssues from "./pages/LoginIssues";
-import BulkPurchase from "./pages/BulkPurchase";
-import SuperCoinVoucherPreview from "./pages/SuperCoinVoucherPreview";
-import RewardsPage from "./pages/RewardsPage";
-import ResellerResetPassword from "./pages/ResellerResetPassword";
-import AdminDashboard from "./pages/admin/AdminDashboard";
 import { NotificationProvider } from "./contexts/NotificationContext";
 import { trackPageView } from "./lib/analytics";
 import { savePostLoginRedirect } from "./lib/postLoginRedirect";
+
+const Login = lazy(() => import("@/pages/Login"));
+const Register = lazy(() => import("@/pages/Register"));
+const Home = lazy(() => import("./pages/Home"));
+const DistributorLandingPage = lazy(() => import("./pages/DistributorLandingPage"));
+const ResellerLandingPage = lazy(() => import("./pages/ResellerLandingPage"));
+const ResellerDashboard = lazy(() => import("./pages/ResellerDashboard"));
+const ResellerCatalog = lazy(() => import("./pages/ResellerCatalog"));
+const ResellerCart = lazy(() => import("./pages/ResellerCart"));
+const CorporateLandingPage = lazy(() => import("./pages/CorporateLandingPage"));
+const Brands = lazy(() => import("./pages/Brands"));
+const Categories = lazy(() => import("./pages/Categories"));
+const Offers = lazy(() => import("./pages/Offers"));
+const VoucherDetails = lazy(() => import("./pages/VoucherDetails"));
+const Cart = lazy(() => import("./pages/Cart"));
+const NotFound = lazy(() => import("./pages/not-found"));
+const BrandDetailsPage = lazy(() => import("./pages/BrandDetailsPage"));
+const PaymentResult = lazy(() => import("./pages/PaymentResult"));
+const Orders = lazy(() => import("./pages/Orders"));
+const MyOrders = lazy(() => import("./pages/MyOrders"));
+const OrderCheckout = lazy(() => import("./pages/OrderCheckout"));
+const OrderDetails = lazy(() => import("./pages/OrderDetails"));
+const Privacy = lazy(() => import("./pages/Privacy"));
+const Terms = lazy(() => import("./pages/Terms"));
+const Refund = lazy(() => import("./pages/Refund"));
+const DeleteAccount = lazy(() => import("./pages/DeleteAccount"));
+const Profile = lazy(() => import("./pages/Profile"));
+const Notifications = lazy(() => import("./pages/Notifications"));
+const Nearby = lazy(() => import("./pages/Nearby"));
+const ForgotPassword = lazy(() => import("./pages/ForgotPassword"));
+const ResetPassword = lazy(() => import("./pages/ResetPassword"));
+const BlogPage = lazy(() => import("./pages/BlogPage"));
+const SingleBlogPage = lazy(() => import("./pages/SingleBlogPage"));
+const FAQPage = lazy(() => import("./pages/FAQPage"));
+const FAQTopicPage = lazy(() => import("./pages/FAQTopicPage"));
+const LoginIssues = lazy(() => import("./pages/LoginIssues"));
+const BulkPurchase = lazy(() => import("./pages/BulkPurchase"));
+const SuperCoinVoucherPreview = lazy(() => import("./pages/SuperCoinVoucherPreview"));
+const RewardsPage = lazy(() => import("./pages/RewardsPage"));
+const ResellerResetPassword = lazy(() => import("./pages/ResellerResetPassword"));
+const AdminDashboard = lazy(() => import("./pages/admin/AdminDashboard"));
 
 const ONBOARDING_KEY = "g360_onboarding_v3";
 
@@ -171,6 +172,16 @@ function GlobalSupportChat() {
   return <SupportChatWidget />;
 }
 
+function RouteSkeleton() {
+  return (
+    <main className="mx-auto min-h-screen w-full max-w-6xl space-y-4 px-5 py-6" role="status">
+      <span className="sr-only">Loading page</span>
+      <div aria-hidden="true" className="h-10 w-36 animate-pulse rounded-lg bg-muted" />
+      <div aria-hidden="true" className="h-40 animate-pulse rounded-2xl bg-muted" />
+    </main>
+  );
+}
+
 export default function App() {
   return (
     <WouterRouter hook={useBrowserLocation}>
@@ -180,7 +191,9 @@ export default function App() {
             <AuthProvider>
               <NotificationProvider>
                 <ConfigProvider>
-                  <AppRoutes />
+                  <Suspense fallback={<RouteSkeleton />}>
+                    <AppRoutes />
+                  </Suspense>
                   <Toaster />
                   <CheckoutGateDialog />
                   <GlobalSupportChat />

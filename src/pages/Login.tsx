@@ -137,6 +137,7 @@ export default function Login() {
 
   return (
     <DiwaliAuthShell
+      page="login"
       title={fromSuperCoin ? "Redeem your SuperCoins" : "Get Started"}
       subtitle={
         fromSuperCoin
@@ -186,7 +187,7 @@ export default function Login() {
               setMobile(e.target.value); setMobileError(""); setError("");
             }}
             disabled={otpSent}
-            className="h-9 border-0 bg-transparent text-black text-[12px] placeholder:text-[#A6A4A4] focus-visible:ring-0 focus-visible:border-0"
+            className="h-9 border-0 bg-transparent text-black text-[16px] md:text-[16px] placeholder:text-[12px] placeholder:text-[#A6A4A4] focus-visible:ring-0 focus-visible:border-0"
           />
         </div>
         {mobileError && <p className="text-red-500 text-[11px] mt-0.5 font-medium">{mobileError}</p>}

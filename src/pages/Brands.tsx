@@ -1,3 +1,4 @@
+import PageBackdrop from "@/components/PageBackdrop";
 import { useState, useMemo, useEffect, useRef } from "react";
 import { useQuery } from "@tanstack/react-query";
 import Header from "@/components/Header";
@@ -798,7 +799,7 @@ const handleVoucherSelect = (voucher: TopBrandVoucher) => {
   return (
     <div className="relative min-h-screen flex flex-col overflow-hidden">
       {/* Home backdrop */}
-      <div className="fixed inset-0 z-0" style={{ backgroundColor: "#f3f5f9" }} />
+      <PageBackdrop page="brands" />
       <FloatingCoins />
 
       <div className="relative z-10 flex flex-col flex-1">

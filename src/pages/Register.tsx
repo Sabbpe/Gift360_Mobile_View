@@ -148,6 +148,7 @@ export default function Register() {
 
   return (
     <DiwaliAuthShell
+      page="signup"
       title={fromSuperCoin ? "One step to redeem" : "Get Started"}
       subtitle={
         fromSuperCoin
@@ -178,7 +179,7 @@ export default function Register() {
           value={fullName}
           onChange={(e) => { setFullName(e.target.value); setNameError(""); setError(""); }}
           disabled={otpSent}
-          className="h-9 rounded-[10px] border border-[#D9D9D9] bg-white text-black text-[12px] placeholder:text-[#A6A4A4] focus-visible:ring-[#B5246F]/50 focus-visible:border-[#B5246F]"
+          className="h-9 rounded-[10px] border border-[#D9D9D9] bg-white text-black text-[16px] md:text-[16px] placeholder:text-[12px] placeholder:text-[#A6A4A4] focus-visible:ring-[#B5246F]/50 focus-visible:border-[#B5246F]"
         />
         {nameError && <p className="text-red-500 text-[11px] mt-0.5 font-medium">{nameError}</p>}
       </div>
@@ -191,7 +192,7 @@ export default function Register() {
           value={email}
           onChange={(e) => { setEmail(e.target.value); setEmailError(""); setError(""); setEmailHint(null); }}
           disabled={otpSent}
-          className="h-9 rounded-[10px] border border-[#D9D9D9] bg-white text-black text-[12px] placeholder:text-[#A6A4A4] focus-visible:ring-[#B5246F]/50 focus-visible:border-[#B5246F]"
+          className="h-9 rounded-[10px] border border-[#D9D9D9] bg-white text-black text-[16px] md:text-[16px] placeholder:text-[12px] placeholder:text-[#A6A4A4] focus-visible:ring-[#B5246F]/50 focus-visible:border-[#B5246F]"
         />
         {emailError && <p className="text-red-500 text-[11px] mt-0.5 font-medium">{emailError}</p>}
         {emailHint && !otpSent && (
@@ -229,7 +230,7 @@ export default function Register() {
               setMobile(e.target.value); setMobileError(""); setError("");
             }}
             disabled={otpSent}
-            className="h-9 border-0 bg-transparent text-black text-[12px] placeholder:text-[#A6A4A4] focus-visible:ring-0 focus-visible:border-0"
+            className="h-9 border-0 bg-transparent text-black text-[16px] md:text-[16px] placeholder:text-[12px] placeholder:text-[#A6A4A4] focus-visible:ring-0 focus-visible:border-0"
           />
         </div>
         {mobileError && <p className="text-red-500 text-[11px] mt-0.5 font-medium">{mobileError}</p>}

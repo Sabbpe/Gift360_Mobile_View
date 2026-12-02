@@ -1,3 +1,4 @@
+import PageBackdrop from "@/components/PageBackdrop";
 import React, { useMemo, useState } from 'react';
 import { ArrowLeft, SlidersHorizontal } from 'lucide-react';
 import { useLocation } from "wouter";
@@ -166,7 +167,7 @@ export default function Categories() {
     <>
       <Header />
       <main className="min-h-screen w-full pb-24 relative">
-        <div className="fixed inset-0 z-0" style={{ backgroundColor: "#f3f5f9" }} />
+        <PageBackdrop page="categories" />
         <div className="relative z-10">
       <header
         className="flex items-center justify-between px-4 py-3"

@@ -1,4 +1,5 @@
 import React, { useEffect, useMemo, useRef, useState } from "react";
+import { createPortal } from "react-dom";
 import { motion } from "framer-motion";
 import { ChevronLeft, Clock, Minus, Plus, Wallet } from "lucide-react";
 import { useBrandDetails } from "@/hooks/useBrandDetails";
@@ -1014,7 +1015,7 @@ const scBalance = useStoredSuperCoinBalance(user?.clientId, user?.mobile);
       ? brand.Tnc
       : Object.values(brand?.Tnc || {}).join("\n") || "No terms available.";
 
-  return (
+  return createPortal(
     <div className="fixed inset-0 z-50">
       <div
         className="overlay"
@@ -1059,6 +1060,8 @@ const scBalance = useStoredSuperCoinBalance(user?.clientId, user?.mobile);
               width: 100%;
               max-width: 390px;
               height: 600px;
+              max-height: calc(100vh - 71px);
+              max-height: calc(100dvh - 71px);
               background: #F3F5F9;
               border-top-left-radius: 50px;
               border-top-right-radius: 50px;
@@ -1077,6 +1080,7 @@ const scBalance = useStoredSuperCoinBalance(user?.clientId, user?.mobile);
             .sheet-header {
               position: relative;
               display: flex;
+              flex-shrink: 0;
               align-items: center;
               gap: 8px;
               min-height: 72px;
@@ -1109,15 +1113,14 @@ const scBalance = useStoredSuperCoinBalance(user?.clientId, user?.mobile);
             }
             .sheet-content {
               flex: 1;
+              min-height: 0;
               overflow-y: auto;
               overflow-x: hidden;
-              padding: 8px 16px 76px;
+              padding: 8px 16px 16px;
               scroll-behavior: smooth;
             }
             .sheet-footer {
-              position: absolute;
-              bottom: 0;
-              left: 0;
+              flex-shrink: 0;
               width: 100%;
               background: #F3F5F9;
               padding: 8px 16px 12px;
@@ -1127,7 +1130,7 @@ const scBalance = useStoredSuperCoinBalance(user?.clientId, user?.mobile);
             .top-card {
               position: relative;
               margin: 0 auto;
-              width: 342px;
+              width: min(100%, 342px);
               height: 86px;
               box-shadow: 0px 6px 20px rgba(0,0,0,0.15);
               border-radius: 10px;
@@ -1135,13 +1138,14 @@ const scBalance = useStoredSuperCoinBalance(user?.clientId, user?.mobile);
             }
             .amount-box {
               margin: 6px auto 6px;
-              width: 342px;
+              width: min(100%, 342px);
             }
             .quantity-box {
               margin-top: 10px;
               margin-bottom: 10px;
             }
             .info-section {
+              width: min(100%, 342px);
               margin-top: 24px;
               margin-bottom: 8px;
             }
@@ -1156,7 +1160,7 @@ const scBalance = useStoredSuperCoinBalance(user?.clientId, user?.mobile);
               overflow-y: auto;
             }
             .bottom-bar {
-              width: 342px;
+              width: min(100%, 342px);
               margin: 0 auto;
             }
             .cta-inner {
@@ -1410,7 +1414,7 @@ const scBalance = useStoredSuperCoinBalance(user?.clientId, user?.mobile);
                   onChange={(e) =>
                     setQuantity(Math.min(MAX_QUANTITY_PER_ITEM, Math.max(1, Number(e.target.value) || 1)))
                   }
-                  className="mx-[8px] h-[30px] w-[221px] rounded-[5px] border border-[#9747FF] bg-white text-center text-[12px] font-bold leading-[18px] text-[#4E4E4E] outline-none"
+                  className="mx-[8px] h-[30px] min-w-0 w-[221px] rounded-[5px] border border-[#9747FF] bg-white text-center text-[12px] font-bold leading-[18px] text-[#4E4E4E] outline-none"
                   inputMode="numeric"
                   aria-label="Quantity"
                 />
@@ -2077,6 +2081,7 @@ const scBalance = useStoredSuperCoinBalance(user?.clientId, user?.mobile);
       />
 
       <AddToCartSuccessModal open={showSuccess} />
-    </div>
+    </div>,
+    document.body,
   );
 }

@@ -3,6 +3,7 @@ import { Link } from "wouter";
 import { ShieldCheck } from "lucide-react";
 import gift360Logo from "@/assets/gift360full.png";
 import authBg from "@/assets/LoginBackground.png";
+import PageBackdrop from "@/components/PageBackdrop";
 import diwaliGift from "@/assets/diwali-gift.png";
 import amazon from "@/assets/amazon.png";
 import flipkart from "@/assets/flipkart.png";
@@ -36,6 +37,7 @@ const stats = [
 
 
 type Props = {
+  page: "login" | "signup";
   /** Card heading, e.g. "Get Started" */
   title: string;
   /** Small line under the heading */
@@ -50,21 +52,13 @@ type Props = {
  * Shared Diwali look for /login and /register.
  * Only presentation lives here; all auth logic stays in the pages.
  */
-export default function DiwaliAuthShell({ switchPrompt, children }: Props) {
+export default function DiwaliAuthShell({ page, switchPrompt, children }: Props) {
   return (
     <div
       className="relative h-[100dvh] w-full overflow-y-auto overflow-x-hidden"
       style={{ fontFamily: "'Poppins', sans-serif" }}
     >
-      <img
-        src={authBg}
-        alt=""
-        aria-hidden="true"
-        width={1024}
-        height={1792}
-        decoding="async"
-        className="pointer-events-none fixed inset-0 h-full w-full object-cover object-top"
-      />
+      <PageBackdrop page={page} fallback={authBg} />
 
       <div className="relative z-10 mx-auto flex min-h-full w-full max-w-md flex-col px-5 pb-3 pt-3">
         {/* Brand row: logo centred, Diwali badge on the right */}
