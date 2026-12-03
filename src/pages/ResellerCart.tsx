@@ -25,6 +25,7 @@ import {
   saveResellerBuyer,
   fetchResellerWallet,
   fetchResellerProduct,
+  fetchResellerOrderDetails,
   createResellerOrder,
   getOrderIdempotencyKey,
   clearOrderIdempotencyKey,
@@ -54,6 +55,38 @@ export default function ResellerCart() {
   const [placing, setPlacing] = useState(false);
   const [orderError, setOrderError] = useState<string | null>(null);
   const [placed, setPlaced] = useState<ResellerOrderResult | null>(null);
+  const processingOrderNumber = placed?.status === "PROCESSING" ? placed.orderNumber : undefined;
+
+  useEffect(() => {
+    if (!processingOrderNumber) return;
+
+    let active = true;
+    let timer: number;
+    const refresh = async () => {
+      if (!active) return;
+      let delay = 5_000;
+      try {
+        if (!document.hidden) {
+          const latest = await fetchResellerOrderDetails(processingOrderNumber);
+          if (!active) return;
+          setPlaced((current) =>
+            current?.orderNumber === processingOrderNumber ? latest : current
+          );
+          if (latest.status !== "PROCESSING") return;
+        }
+      } catch {
+        // Allow a temporary failure to recover without clearing the receipt.
+        delay = 30_000;
+      }
+      if (active) timer = window.setTimeout(refresh, delay);
+    };
+
+    timer = window.setTimeout(refresh, 5_000);
+    return () => {
+      active = false;
+      window.clearTimeout(timer);
+    };
+  }, [processingOrderNumber]);
 
   const refreshWallet = useCallback(async () => {
     try {
@@ -264,7 +297,7 @@ export default function ResellerCart() {
             <p className="text-base font-bold text-gray-900">
               {placed.orderNumber}
             </p>
-            <span className="mt-1 inline-block rounded-full bg-purple-50 px-3 py-1 text-[11px] font-bold text-purple-700">
+            <span role="status" className="mt-1 inline-block rounded-full bg-purple-50 px-3 py-1 text-[11px] font-bold text-purple-700">
               {placed.status}
             </span>
             <div className="mt-4 flex items-center justify-between rounded-xl bg-gray-50 px-4 py-3 text-sm">
