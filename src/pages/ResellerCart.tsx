@@ -21,9 +21,10 @@ import {
   saveResellerCart,
   clearResellerCart,
   getResellerBuyer,
-  MAX_QTY_PER_SKU,
+  resellerQuantityLimit,
   saveResellerBuyer,
   fetchResellerWallet,
+  fetchResellerProduct,
   createResellerOrder,
   getOrderIdempotencyKey,
   clearOrderIdempotencyKey,
@@ -45,6 +46,7 @@ export default function ResellerCart() {
   const session = getResellerSession();
 
   const [items, setItems] = useState<ResellerCartItem[]>(() => getResellerCart());
+  const [quantityLimits, setQuantityLimits] = useState<Record<string, number>>({});
   const [wallet, setWallet] = useState<number | null>(null);
   const [buyer, setBuyer] = useState<ResellerBuyer>(
     () => getResellerBuyer() ?? { fullName: "", email: "", mobile: "" }
@@ -68,6 +70,19 @@ export default function ResellerCart() {
       return;
     }
     void refreshWallet();
+    let active = true;
+    void Promise.allSettled(
+      items.map(async ({ brandSku }) => [
+        brandSku,
+        resellerQuantityLimit(await fetchResellerProduct(brandSku)),
+      ] as const)
+    ).then((results) => {
+      if (!active) return;
+      setQuantityLimits(Object.fromEntries(results.flatMap((result) =>
+        result.status === "fulfilled" ? [result.value] : []
+      )));
+    });
+    return () => { active = false; };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
@@ -76,19 +91,25 @@ export default function ResellerCart() {
     saveResellerCart(next);
   };
 
+  const quantityLimit = (item: ResellerCartItem) =>
+    quantityLimits[item.brandSku] ?? resellerQuantityLimit(item);
+
   const setQty = (sku: string, qty: number) => {
-    if (qty > MAX_QTY_PER_SKU) {
+    const item = items.find((item) => item.brandSku === sku);
+    if (!item) return;
+    const limit = quantityLimit(item);
+    if (qty > limit && qty >= item.quantity) {
       toast({
-        title: `Maximum ${MAX_QTY_PER_SKU} per voucher`,
-        description: `You can buy at most ${MAX_QTY_PER_SKU} of the same voucher in one order. Place another order for more.`,
+        title: `Maximum ${limit} per voucher`,
         variant: "destructive",
         duration: 3000,
       });
+      return;
     }
     persist(
       items.map((i) =>
         i.brandSku === sku
-          ? { ...i, quantity: Math.max(1, Math.min(MAX_QTY_PER_SKU, qty)) }
+          ? { ...i, quantity: Math.max(1, qty), maxQuantity: limit }
           : i
       )
     );
@@ -118,6 +139,11 @@ export default function ResellerCart() {
     e?.preventDefault();
     setOrderError(null);
     if (!items.length) return;
+    const overLimit = items.find((item) => item.quantity > quantityLimit(item));
+    if (overLimit) {
+      setOrderError(`Reduce ${overLimit.brandName} to ${quantityLimit(overLimit)} or fewer before placing the order.`);
+      return;
+    }
     if (!buyerValid) {
       setOrderError(
         "Enter buyer details: full name, valid email and 10-digit mobile."
@@ -434,7 +460,7 @@ export default function ResellerCart() {
                         </span>
                         <button
                           onClick={() => setQty(item.brandSku, item.quantity + 1)}
-                          disabled={item.quantity >= MAX_QTY_PER_SKU}
+                          disabled={item.quantity >= quantityLimit(item)}
                           className="grid h-7 w-7 place-items-center rounded-full border border-gray-200 text-gray-600 active:scale-90 disabled:opacity-40"
                         >
                           <Plus className="h-3.5 w-3.5" />

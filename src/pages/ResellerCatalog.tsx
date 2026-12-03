@@ -20,7 +20,7 @@ import {
   fetchResellerProducts,
   getResellerCart,
   saveResellerCart,
-  MAX_QTY_PER_SKU,
+  resellerQuantityLimit,
   type ResellerProduct,
   type ResellerCartItem,
 } from "@/api/resellerApi";
@@ -134,10 +134,7 @@ export default function ResellerCatalog() {
     );
   };
 
-  const stockQty = () => {
-    const s = parseInt(picked?.stockAvailable ?? "10", 10);
-    return Math.min(MAX_QTY_PER_SKU, Number.isFinite(s) && s > 0 ? s : MAX_QTY_PER_SKU);
-  };
+  const stockQty = () => resellerQuantityLimit(picked ?? {});
 
   const unitPrice = (): number | null => {
     if (!picked) return null;
@@ -170,16 +167,19 @@ export default function ResellerCatalog() {
     }
     const next = [...getResellerCart()];
     const existing = next.find((i) => i.brandSku === picked.brandSku);
+    const limit = stockQty();
+    if ((existing?.quantity ?? 0) + qty > limit) {
+      toast({
+        title: `Maximum ${limit} per voucher`,
+        description: "Reduce the quantity to add this voucher to your cart.",
+        variant: "destructive",
+      });
+      return;
+    }
     if (existing) {
-      if (existing.quantity + qty > MAX_QTY_PER_SKU) {
-        toast({
-          title: `Maximum ${MAX_QTY_PER_SKU} per voucher`,
-          description: `Your cart already has ${existing.quantity} of this voucher. Only ${MAX_QTY_PER_SKU} are allowed per order.`,
-          variant: "destructive",
-        });
-      }
-      existing.quantity = Math.min(existing.quantity + qty, stockQty());
+      existing.quantity += qty;
       existing.unitPrice = unit;
+      existing.maxQuantity = limit;
     } else {
       next.push({
         brandSku: picked.brandSku,
@@ -187,6 +187,7 @@ export default function ResellerCatalog() {
         image: picked.images?.[0],
         unitPrice: unit,
         quantity: qty,
+        maxQuantity: limit,
         discount: Number(picked.discount) || 0,
       });
     }
@@ -502,6 +503,7 @@ export default function ResellerCatalog() {
                 </span>
                 <button
                   onClick={() => setQty((q) => Math.min(stockQty(), q + 1))}
+                  disabled={qty >= stockQty()}
                   className="grid h-9 w-9 place-items-center rounded-full border border-gray-200 text-gray-600 active:scale-90"
                 >
                   <Plus className="h-4 w-4" />

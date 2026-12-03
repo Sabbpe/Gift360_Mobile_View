@@ -222,6 +222,7 @@ export interface ResellerProduct {
   maxPrice: number | null;
   denominations: number[];
   stockAvailable: string;
+  maxQuantity?: number;
   images: string[];
   /** Percent off unit price for resellers (null/0 = none). */
   discount: number | null;
@@ -275,6 +276,14 @@ export interface ResellerOrderPayload {
     unitPrice: number;
   }>;
 }
+
+export const fetchResellerProduct = async (brandSku: string): Promise<ResellerProduct> => {
+  const { data } = await axios.post<ResellerProduct>(
+    `${API_BASE_URL}/v1/reseller/products/detail`,
+    await withResellerCredentials({ brandSku })
+  );
+  return data;
+};
 
 export interface ResellerCredential {
   cardNumber?: string;
@@ -432,8 +441,16 @@ export const clearOrderIdempotencyKey = (): void => {
 const CART_KEY = "resellerCart";
 const BUYER_KEY = "resellerBuyer";
 
-/** Max vouchers of the same SKU in a single order (also enforced by the API). */
-export const MAX_QTY_PER_SKU = 3;
+/** Older catalog responses and saved carts may not contain a server limit. */
+export const resellerQuantityLimit = (item: {
+  maxQuantity?: number;
+  stockAvailable?: string;
+}): number => {
+  const maxQuantity = item.maxQuantity ?? 3;
+  const limit = Number.isInteger(maxQuantity) && maxQuantity > 0 ? maxQuantity : 3;
+  const stock = Number.parseInt(item.stockAvailable ?? "", 10);
+  return Number.isFinite(stock) && stock > 0 ? Math.min(stock, limit) : limit;
+};
 
 export interface ResellerCartItem {
   brandSku: string;
@@ -441,6 +458,7 @@ export interface ResellerCartItem {
   image?: string;
   unitPrice: number;
   quantity: number;
+  maxQuantity?: number;
   /** Reseller discount percent for this SKU (0 = none). */
   discount: number;
 }
@@ -449,11 +467,8 @@ export const getResellerCart = (): ResellerCartItem[] => {
   try {
     const raw = localStorage.getItem(CART_KEY);
     if (!raw) return [];
-    // Clamp anything saved before the cap existed.
-    return (JSON.parse(raw) as ResellerCartItem[]).map((i) => ({
-      ...i,
-      quantity: Math.min(i.quantity, MAX_QTY_PER_SKU),
-    }));
+    const items: unknown = JSON.parse(raw);
+    return Array.isArray(items) ? items : [];
   } catch {
     return [];
   }
