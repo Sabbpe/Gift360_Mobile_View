@@ -8,10 +8,9 @@ import { useLocation } from "wouter";
 import { useToast } from "@/hooks/use-toast";
 import superCoinIcon from "@/assets/SuperCOin-removebg-preview.png";
 import { useEffect, useState } from "react";
-import { useQuery } from "@tanstack/react-query";
-import ConfiguredImage from "@/components/ConfiguredImage";
+import AdditionalRewardOffers, { useReferralReward } from "@/components/AdditionalRewardOffers";
 import RewardsTab from "@/components/RewardsTab";
-import { brandApi } from "@/lib/valuedesignApi";
+import { useGiftRewardConfig } from "@/hooks/useGiftRewardConfig";
 import { usePromoFeatures } from "@/hooks/usePromoFeatures";
 import Header from "@/components/Header";
 import { fetchNewOrders } from "@/api/orderApi";
@@ -377,15 +376,11 @@ function ProfileForm({
 }
 
 export default function ProfilePage() {
-  const { data: referralEnabled } = useQuery({
-    queryKey: ["referral-config"],
-    queryFn: async () => {
-      const { data } = await brandApi.get<{ enabled?: boolean }>("/v1/referral/config");
-      return data?.enabled === true;
-    },
-    staleTime: 60_000,
-    retry: false,
-  });
+  const referralEnabled = useReferralReward();
+  const giftReward = useGiftRewardConfig();
+  const promoFeatures = usePromoFeatures();
+  const hasQuizOrInstagram = promoFeatures.quizEnabled || promoFeatures.instagramReelEnabled;
+  const showRewards = referralEnabled || giftReward.enabled || hasQuizOrInstagram;
   const { user, setUser, logout: contextLogout, isAuthenticated } = useAuthContext();
   const [, setLocation] = useLocation();
   const { toast } = useToast();
@@ -583,16 +578,17 @@ export default function ProfilePage() {
           </div>
         </section>
 
-        {referralEnabled && (
+        {showRewards && (
           <section className="rounded-2xl border border-[#E8E3F2] bg-white p-4" aria-labelledby="profile-rewards-heading">
             <h2 id="profile-rewards-heading" className="mb-3 text-[16px] font-bold">Rewards</h2>
-            <ConfiguredImage
-              imageKey="referral-program"
-              alt="Gift360 Referral Program"
-              className="block h-auto w-full rounded-xl"
-              loading="lazy"
-              decoding="async"
-            />
+            <div className="space-y-4">
+              {hasQuizOrInstagram && (
+                <div className="rounded-xl bg-[#4C1D95] p-3">
+                  <RewardsTab clientId={user?.clientId} />
+                </div>
+              )}
+              <AdditionalRewardOffers referralEnabled={referralEnabled} giftReward={giftReward} />
+            </div>
           </section>
         )}
 

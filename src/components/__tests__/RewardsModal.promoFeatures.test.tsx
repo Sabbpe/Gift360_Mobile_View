@@ -4,11 +4,21 @@ import RewardsModal from "../RewardsModal";
 
 const state = vi.hoisted(() => ({
   features: { instagramReelEnabled: false, quizEnabled: false },
+  referralEnabled: false,
+  giftEnabled: false,
 }));
 
 vi.mock("@/hooks/usePromoFeatures", () => ({
   usePromoFeatures: () => state.features,
 }));
+vi.mock("@/hooks/useGiftRewardConfig", () => ({
+  useGiftRewardConfig: () => ({ enabled: state.giftEnabled, coins: 10, minVoucherValue: 1 }),
+}));
+vi.mock("@/components/AdditionalRewardOffers", async (importOriginal) => ({
+  ...await importOriginal<typeof import("../AdditionalRewardOffers")>(),
+  useReferralReward: () => state.referralEnabled,
+}));
+vi.mock("@/components/ConfiguredImage", () => ({ default: () => null }));
 vi.mock("@/contexts/AuthContext", () => ({
   useAuthContext: () => ({ user: null }),
 }));
@@ -19,6 +29,8 @@ vi.mock("wouter", () => ({
 describe("RewardsModal feature visibility", () => {
   beforeEach(() => {
     state.features = { instagramReelEnabled: false, quizEnabled: false };
+    state.referralEnabled = false;
+    state.giftEnabled = false;
   });
 
   it("shows each offer only when its own flag is enabled", () => {
@@ -33,7 +45,20 @@ describe("RewardsModal feature visibility", () => {
     expect(screen.getByText(/Answer 5 questions/)).toBeInTheDocument();
   });
 
-  it("shows an empty state when both offers are disabled", () => {
+  it("shows all four enabled offers even when the referral image is unavailable", () => {
+    state.features = { instagramReelEnabled: true, quizEnabled: true };
+    state.referralEnabled = true;
+    state.giftEnabled = true;
+    render(<RewardsModal open onClose={vi.fn()} />);
+
+    expect(screen.getByText(/Answer 5 questions/)).toBeInTheDocument();
+    expect(screen.getByText(/Share your Gift360 story/)).toBeInTheDocument();
+    expect(screen.getByRole("heading", { name: "Referral Program" })).toBeInTheDocument();
+    expect(screen.getByText(/Earn \+10 SuperCoins for an eligible voucher gift/)).toBeInTheDocument();
+    expect(screen.queryByText(/No reward offers are available right now/)).not.toBeInTheDocument();
+  });
+
+  it("shows an empty state when all offers are disabled", () => {
     render(<RewardsModal open onClose={vi.fn()} />);
     expect(screen.getByText(/No reward offers are available right now/)).toBeInTheDocument();
   });

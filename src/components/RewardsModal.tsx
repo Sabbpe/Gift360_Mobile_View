@@ -13,6 +13,8 @@ import {
 } from "@/api/rewardApi";
 import { submitInstagramStory } from "@/api/storyApi";
 import { usePromoFeatures } from "@/hooks/usePromoFeatures";
+import { useGiftRewardConfig } from "@/hooks/useGiftRewardConfig";
+import AdditionalRewardOffers, { useReferralReward } from "@/components/AdditionalRewardOffers";
 import JanmashtamiQuizModal from "@/components/JanmashtamiQuizModal";
 import { trackEvent } from "@/lib/analytics";
 
@@ -41,6 +43,8 @@ export default function RewardsModal({ open, onClose }: Props) {
   const { user } = useAuthContext();
   const [, setLocation] = useLocation();
   const promoFeatures = usePromoFeatures();
+  const referralEnabled = useReferralReward();
+  const giftReward = useGiftRewardConfig();
 
   // ── Quiz state ──
   const [rewardStatus, setRewardStatus] = useState<QuizRewardStatus | null>(null);
@@ -369,7 +373,9 @@ export default function RewardsModal({ open, onClose }: Props) {
             </div>
           )}
 
-          {!promoFeatures.quizEnabled && !promoFeatures.instagramReelEnabled && (
+          <AdditionalRewardOffers referralEnabled={referralEnabled} giftReward={giftReward} />
+
+          {!promoFeatures.quizEnabled && !promoFeatures.instagramReelEnabled && !referralEnabled && !giftReward.enabled && (
             <p className="rounded-lg bg-gray-50 px-4 py-6 text-center text-sm text-gray-500">
               No reward offers are available right now. Please check back soon.
             </p>
