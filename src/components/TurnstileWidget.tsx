@@ -9,6 +9,11 @@ import { forwardRef, useEffect, useImperativeHandle, useRef, useState } from "re
  *
  * The token is single use: call reset() on the ref after every send-OTP attempt and
  * the widget fetches a fresh one.
+ *
+ * Fail-open in the browser: if Cloudflare's script cannot load (ad blocker, firewall) or
+ * the widget reports an error, onUnavailable() is called so the form can let the person
+ * continue without a token. Only the server decides whether a missing token is rejected
+ * (auth.captcha.mode = ENFORCE); while it is OFF or LOG, sign-up keeps working.
  */
 
 interface TurnstileApi {
@@ -59,13 +64,17 @@ export interface TurnstileHandle {
 interface Props {
   /** Called with the token when solved, and with "" when it expires or errors. */
   onToken: (token: string) => void;
+  /** Called when the check cannot run at all (script blocked, or the widget errored). */
+  onUnavailable?: () => void;
 }
 
-const TurnstileWidget = forwardRef<TurnstileHandle, Props>(({ onToken }, ref) => {
+const TurnstileWidget = forwardRef<TurnstileHandle, Props>(({ onToken, onUnavailable }, ref) => {
   const boxRef = useRef<HTMLDivElement>(null);
   const widgetId = useRef<string | undefined>(undefined);
   const onTokenRef = useRef(onToken);
   onTokenRef.current = onToken;
+  const onUnavailableRef = useRef(onUnavailable);
+  onUnavailableRef.current = onUnavailable;
   const [loadFailed, setLoadFailed] = useState(false);
 
   useImperativeHandle(ref, () => ({
@@ -86,11 +95,17 @@ const TurnstileWidget = forwardRef<TurnstileHandle, Props>(({ onToken }, ref) =>
           theme: "light",
           callback: (token: string) => onTokenRef.current(token),
           "expired-callback": () => onTokenRef.current(""),
-          "error-callback": () => onTokenRef.current(""),
+          "error-callback": () => {
+            onTokenRef.current("");
+            onUnavailableRef.current?.();
+          },
         });
       })
       .catch(() => {
-        if (!cancelled) setLoadFailed(true);
+        if (!cancelled) {
+          setLoadFailed(true);
+          onUnavailableRef.current?.();
+        }
       });
     return () => {
       cancelled = true;
@@ -105,7 +120,7 @@ const TurnstileWidget = forwardRef<TurnstileHandle, Props>(({ onToken }, ref) =>
       <div ref={boxRef} />
       {loadFailed && (
         <p className="text-red-500 text-[11px] mt-1 font-medium text-center">
-          Security check could not load. Please check your connection and refresh the page.
+          Security check could not load. You can still continue.
         </p>
       )}
     </div>

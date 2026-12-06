@@ -36,7 +36,10 @@ export default function Register() {
   // Cloudflare Turnstile token for send-OTP (single use; the widget is reset after each attempt).
   const [captchaToken, setCaptchaToken] = useState("");
   const turnstileRef = useRef<TurnstileHandle>(null);
-  const captchaMissing = turnstileEnabled && !captchaToken;
+  // Set when the widget cannot run (script blocked, widget error): let the person continue
+  // without a token; the server decides whether that is accepted.
+  const [captchaUnavailable, setCaptchaUnavailable] = useState(false);
+  const captchaMissing = turnstileEnabled && !captchaToken && !captchaUnavailable;
   const registerSendOtpMutation = useRegisterSendOtp();
   const registerVerifyOtpMutation = useRegisterVerifyOtp();
   const { setUser } = useAuthContext();
@@ -244,7 +247,7 @@ export default function Register() {
         {mobileError && <p className="text-red-500 text-[11px] mt-0.5 font-medium">{mobileError}</p>}
       </div>
 
-      <TurnstileWidget ref={turnstileRef} onToken={setCaptchaToken} />
+      <TurnstileWidget ref={turnstileRef} onToken={setCaptchaToken} onUnavailable={() => setCaptchaUnavailable(true)} />
 
       {/* Send OTP / OTP verify */}
       {!otpSent ? (
