@@ -14,6 +14,7 @@ import {
 import { decodeJwtPayload } from "@/api/authApi";
 import { checkEmail } from "@/api/checkoutApi";
 import { invalidEmailMessage } from "@/components/CheckoutGateDialog";
+import TurnstileWidget, { turnstileEnabled, type TurnstileHandle } from "@/components/TurnstileWidget";
 
 export default function Register() {
   const [, setLocation] = useLocation();
@@ -32,6 +33,10 @@ export default function Register() {
   const [otp, setOtp] = useState(["", "", "", ""]);
   const otpRefs = [useRef<HTMLInputElement>(null), useRef<HTMLInputElement>(null), useRef<HTMLInputElement>(null), useRef<HTMLInputElement>(null)];
   const [otpMsg, setOtpMsg] = useState("");
+  // Cloudflare Turnstile token for send-OTP (single use; the widget is reset after each attempt).
+  const [captchaToken, setCaptchaToken] = useState("");
+  const turnstileRef = useRef<TurnstileHandle>(null);
+  const captchaMissing = turnstileEnabled && !captchaToken;
   const registerSendOtpMutation = useRegisterSendOtp();
   const registerVerifyOtpMutation = useRegisterVerifyOtp();
   const { setUser } = useAuthContext();
@@ -83,6 +88,7 @@ export default function Register() {
     e.preventDefault();
     setError(""); setOtpMsg(""); setOtpSent(false); setOtp(["", "", "", ""]);
     if (!validateForm()) return;
+    if (captchaMissing) { setError("Please wait for the security check to finish, then try again."); return; }
 
     // Task 4: instant server-side email check. Fails open if the call fails.
     try {
@@ -101,7 +107,9 @@ export default function Register() {
       // carry on: the check is advisory here, payment start is the hard gate
     }
     setEmailHint(null);
-    registerSendOtpMutation.mutate({ mobileNumber: mobile, email }, {
+    registerSendOtpMutation.mutate({ mobileNumber: mobile, email, captchaToken: captchaToken || undefined }, {
+      // The token is single use: always fetch a fresh one after an attempt.
+      onSettled: () => { turnstileRef.current?.reset(); },
       onSuccess: (data) => {
         if (data.alreadyRegistered) {
           toast({ title: "Already registered", description: "This mobile is already registered. Please login.", variant: "destructive", duration: 4000 });
@@ -236,12 +244,14 @@ export default function Register() {
         {mobileError && <p className="text-red-500 text-[11px] mt-0.5 font-medium">{mobileError}</p>}
       </div>
 
+      <TurnstileWidget ref={turnstileRef} onToken={setCaptchaToken} />
+
       {/* Send OTP / OTP verify */}
       {!otpSent ? (
         <button
           type="button"
           onClick={handleSendOtp}
-          disabled={!validateMobile(mobile) || !validateEmail(email) || !fullName.trim() || registerSendOtpMutation.isPending}
+          disabled={!validateMobile(mobile) || !validateEmail(email) || !fullName.trim() || captchaMissing || registerSendOtpMutation.isPending}
           className="w-full h-9 rounded-[10px] font-semibold text-[12px] text-white flex items-center justify-center gap-2 active:scale-[0.98] transition-all disabled:opacity-50"
           style={{
             background: "linear-gradient(180deg, #6E1F86 0%, #3A1458 100%)",
@@ -292,7 +302,7 @@ export default function Register() {
           </button>
           <p className="text-center text-[11px] text-[#4E4E4E]">
             Didn't Receive?{" "}
-            <button type="button" onClick={handleSendOtp} className="font-semibold text-[#B5246F] underline">
+            <button type="button" onClick={handleSendOtp} disabled={captchaMissing} className="font-semibold text-[#B5246F] underline disabled:opacity-50">
               Resend OTP
             </button>
           </p>
