@@ -1,6 +1,8 @@
 /// <reference types="vite/client" />
 
 interface ImportMetaEnv {
+  /** Cloudflare Turnstile site key (public). Empty/unset = no CAPTCHA widget on sign-up. */
+  readonly VITE_TURNSTILE_SITE_KEY?: string;
   /** UPI intent status-poll interval in ms (default 2000, min 500). */
   readonly VITE_UPI_POLL_INTERVAL_MS?: string;
 }

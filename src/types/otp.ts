@@ -2,6 +2,8 @@
 export interface RegisterSendOtpRequest {
   mobileNumber: string;
   email: string;
+  /** Cloudflare Turnstile token (sent when the widget is enabled). */
+  captchaToken?: string;
 }
 
 /** Response: register send OTP */

@@ -15,7 +15,7 @@ export const registerSendOtp = async (
 ): Promise<RegisterSendOtpResponse> => {
   const { data } = await axios.post<RegisterSendOtpResponse>(
     `${API_BASE_URL}/register/send-otp`,
-    { mobileNumber: params.mobileNumber, email: params.email }
+    { mobileNumber: params.mobileNumber, email: params.email, captchaToken: params.captchaToken }
   );
   return data;
 };
