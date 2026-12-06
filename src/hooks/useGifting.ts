@@ -52,6 +52,12 @@ export function useGifting({
   const applyTerminal = (state: "SCRATCHED" | "GIFTED") => {
     recordVoucherTerminalState(orderItemId, itemId, state);
     onStateChange(orderItemId, state);
+    // The orders list was loaded BEFORE this reveal, and the server hides the
+    // number/PIN of cards that were not revealed at that moment. Ask the
+    // orders page to reload quietly so the PIN appears right after the reveal.
+    if (state === "SCRATCHED") {
+      try { window.dispatchEvent(new Event("gift360:voucher-revealed")); } catch { /* ignore */ }
+    }
   };
 
   const confirmScratch = async () => {

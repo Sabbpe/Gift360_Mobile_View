@@ -803,9 +803,13 @@ export default function Orders() {
     try { return JSON.parse(localStorage.getItem(REDEEMED_KEY) || "[]"); } catch { return []; }
   });
 
-  const fetchOrders = useCallback(async () => {
+  // silent === true: reload data in place (no spinner, no error screen, keeps
+  // the list and expanded card as they are). Used after a reveal. Anything
+  // else (e.g. a button click passing the event) is a normal full reload.
+  const fetchOrders = useCallback(async (silent?: unknown) => {
+    const quiet = silent === true;
     if (!user?.clientId) { setCashOrders([]); setSuperCoinOrders([]); return; }
-    setLoading(true); setError(false);
+    if (!quiet) { setLoading(true); setError(false); }
     try {
       const [cashRes, scRes] = await Promise.all([
         fetchNewOrders(user.clientId, "NORMAL"),
@@ -816,11 +820,19 @@ export default function Orders() {
       const superCoinOrdersData = scRes?.orders || scRes?.data?.orders || [];
       setCashOrders((Array.isArray(cashOrdersData) ? cashOrdersData : []).map(mapOrder).sort(sortFn));
       setSuperCoinOrders((Array.isArray(superCoinOrdersData) ? superCoinOrdersData : []).map(mapOrder).sort(sortFn));
-    } catch { setError(true); setCashOrders([]); setSuperCoinOrders([]); }
-    finally { setLoading(false); }
+    } catch { if (!quiet) { setError(true); setCashOrders([]); setSuperCoinOrders([]); } }
+    finally { if (!quiet) setLoading(false); }
   }, [user?.clientId]);
 
   useEffect(() => { if (isAuthenticated) fetchOrders(); }, [isAuthenticated, fetchOrders]);
+
+  // After a card is revealed, reload quietly so its PIN (hidden in the list
+  // that was loaded before the reveal) shows up without a manual refresh.
+  useEffect(() => {
+    const onRevealed = () => { if (isAuthenticated) fetchOrders(true); };
+    window.addEventListener("gift360:voucher-revealed", onRevealed);
+    return () => window.removeEventListener("gift360:voucher-revealed", onRevealed);
+  }, [isAuthenticated, fetchOrders]);
 
   // Check if we just came from payment — auto-expand latest paid order
   useEffect(() => {
