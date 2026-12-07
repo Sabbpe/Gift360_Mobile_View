@@ -8,6 +8,7 @@ import { useAuthContext } from "@/contexts/AuthContext";
 import PaymentDetailsSheet from "@/components/PaymentDetailsSheet";
 import {
   createSupportTicket,
+  getActiveSupportTicket,
   getSupportTicketThread,
   sendSupportTicketMessage,
   sendSupportFeedback,
@@ -174,6 +175,28 @@ export default function SupportChatWidget() {
     setNavNote(null);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [identityKey]);
+
+  // A chat an admin started: the app only remembers chats it created itself, so for a logged-in customer
+  // with no open chat, ask the server whether one exists and open it. Checked now and every 30 s; stops as
+  // soon as a chat is open. A failed check is ignored.
+  useEffect(() => {
+    if (!user?.clientId) return;
+    if (ticketId && ticketStatus !== "CLOSED") return;
+    let cancelled = false;
+    const check = async () => {
+      const id = await getActiveSupportTicket();
+      if (cancelled || !id || id === ticketId) return;
+      sessionStorage.setItem(storageKeyFor(user), id);
+      setMessages([]);
+      setTicketStatus(null);
+      seenMessageCountRef.current = 0;
+      setTicketId(id);
+    };
+    void check();
+    const t = window.setInterval(() => void check(), 30000);
+    return () => { cancelled = true; window.clearInterval(t); };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [user?.clientId, ticketId, ticketStatus]);
 
   // `markSeen` distinguishes a fetch made while the panel is open (the user is
   // looking, so nothing counts as unread) from a background poll made while

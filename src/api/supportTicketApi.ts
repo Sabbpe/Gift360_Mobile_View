@@ -121,3 +121,16 @@ export const sendSupportFeedback = async (
     throw new Error("An unexpected error occurred");
   }
 };
+
+/**
+ * The logged-in customer's open chat, if any (for example one an admin started). Returns null for guests,
+ * when there is none, or if the lookup fails: this is a background check and must never break the chat box.
+ */
+export const getActiveSupportTicket = async (): Promise<string | null> => {
+  try {
+    const response = await brandApi.get<{ publicId?: string | null }>("/v1/support/tickets/active");
+    return response.data?.publicId ?? null;
+  } catch {
+    return null;
+  }
+};
