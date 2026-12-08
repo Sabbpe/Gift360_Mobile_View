@@ -34,7 +34,7 @@ export default function CategoryNav() {
         );
     }
 
-    const categories = (filterMeta?.categories || []).sort((a, b) => {
+    const categories = (filterMeta?.categories || []).filter((c): c is string => typeof c === "string" && c.trim() !== "").sort((a, b) => {
         const nameA = a.trim();
         const nameB = b.trim();
 
