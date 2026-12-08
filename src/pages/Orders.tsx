@@ -80,6 +80,7 @@ interface VoucherView {
   itemId?: string;
   activationCode?: string;
   activationUrl?: string;
+  regionalCurrency?: "AED" | "SAR" | "OMR";
 }
 
 /** QwikGift obs #3: customer-friendly failure text carried on the order item. */
@@ -87,6 +88,8 @@ const itemFailureMessage = (item: any): string | null => {
   const explicit = item?.failureMessage || item?.failure_message || item?.providerFailureMessage;
   if (explicit) return explicit;
   const status = String(item?.providerStatus || item?.provider_status || "").toUpperCase();
+  if (status === "REFUND_REQUIRED") return "The voucher could not be issued. The payment needs refund review.";
+  if (status === "REVIEW_REQUIRED") return "Voucher issuance is under review.";
   const code = String(item?.lastEvcResponseCode || item?.last_evc_response_code || item?.providerErrorCode || "").toUpperCase();
   if (status === "FAILED" || status === "ACTIVATE_ERROR" || status === "CLOSED") {
     if (code.includes("5315") || code.includes("DISABL")) {
@@ -125,6 +128,7 @@ const extractVouchers = (order: any, cardItemsByOrderItem?: Record<string, any[]
         ?? (Array.isArray(c?.card_items) ? c.card_items : []);
       (c?.vd_raw_response?.brand_details || []).forEach((b: any) => {
         (b?.items || []).forEach((v: any, vi: number) => {
+          const voucherCurrency = v?.currency ?? item?.meta?.currency_code;
           // NOTE: getCardItems() (GET /coupons/card-items) returns
           // CardItemDTO, a Java/Jackson object serialized as camelCase
           // (itemId, cardIndex, isGift, isScratched) - NOT snake_case.
@@ -153,6 +157,8 @@ const extractVouchers = (order: any, cardItemsByOrderItem?: Record<string, any[]
             cardPin: v?.getCardPin || "",
             expiryDate: v?.getExpiryDate || "",
             amount: v?.balanceTotal || "",
+            regionalCurrency: voucherCurrency === "AED" || voucherCurrency === "SAR" || voucherCurrency === "OMR"
+              ? voucherCurrency : undefined,
             activationCode: c?.activation_code || "",
             activationUrl: c?.activation_url || "",
             isScratched:
@@ -486,6 +492,7 @@ function VoucherCard({ order, expanded, onToggle, onRedeemed, clientId }: {
                 <div key={v.key} className="w-[172px]">
                   <ScratchCard cardNumber={v.cardNumber} cardPin={v.cardPin}
                     expiryDate={v.expiryDate} amount={v.amount} index={i}
+                    regionalCurrency={v.regionalCurrency} redeemSteps={meta.redeem_steps}
                     brandName={v.brandName}
                     orderItemId={v.orderItemId}
                     itemId={v.itemId}
@@ -596,6 +603,7 @@ function SuperCoinVoucherCard({ order, expanded, onToggle, onRedeemed, clientId 
                 <div key={v.key} className="w-[172px]">
                   <ScratchCard cardNumber={v.cardNumber} cardPin={v.cardPin}
                     expiryDate={v.expiryDate} amount={v.amount} index={i}
+                    regionalCurrency={v.regionalCurrency} redeemSteps={meta.redeem_steps}
                     brandName={v.brandName}
                     orderItemId={v.orderItemId}
                     itemId={v.itemId}
@@ -811,14 +819,22 @@ export default function Orders() {
     if (!user?.clientId) { setCashOrders([]); setSuperCoinOrders([]); return; }
     if (!quiet) { setLoading(true); setError(false); }
     try {
-      const [cashRes, scRes] = await Promise.all([
+      const [cashRes, scRes, gccRes] = await Promise.all([
         fetchNewOrders(user.clientId, "NORMAL"),
         fetchNewOrders(user.clientId, "SUPERCOIN"),
+        fetchNewOrders(user.clientId, "GCC_QUOTE").catch(() => null),
       ]);
       const sortFn = (a: any, b: any) => new Date(b.created_at).getTime() - new Date(a.created_at).getTime();
       const cashOrdersData = cashRes?.orders || cashRes?.data?.orders || [];
+      const gccOrdersData = gccRes?.orders || gccRes?.data?.orders || [];
       const superCoinOrdersData = scRes?.orders || scRes?.data?.orders || [];
-      setCashOrders((Array.isArray(cashOrdersData) ? cashOrdersData : []).map(mapOrder).sort(sortFn));
+      const combinedCash = new Map<string, any>();
+      for (const response of [cashOrdersData, gccOrdersData]) {
+        if (Array.isArray(response)) {
+          response.forEach((order) => combinedCash.set(order.order_id || order.order_number, order));
+        }
+      }
+      setCashOrders([...combinedCash.values()].map(mapOrder).sort(sortFn));
       setSuperCoinOrders((Array.isArray(superCoinOrdersData) ? superCoinOrdersData : []).map(mapOrder).sort(sortFn));
     } catch { if (!quiet) { setError(true); setCashOrders([]); setSuperCoinOrders([]); } }
     finally { if (!quiet) setLoading(false); }

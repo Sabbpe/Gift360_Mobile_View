@@ -1,5 +1,5 @@
-import { useState } from "react";
-import { useQuery } from "@tanstack/react-query";
+import { useEffect, useRef, useState } from "react";
+import { useMutation, useQuery } from "@tanstack/react-query";
 import { isAxiosError } from "axios";
 import { Link } from "wouter";
 import Header from "@/components/Header";
@@ -9,6 +9,9 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { ArrowLeft, ArrowRight, CheckCircle2, Loader2, ShieldCheck, ShoppingBag, Ticket, Trash2 } from "lucide-react";
 import { brandApi } from "@/lib/valuedesignApi";
+import { initiateBackendPayment } from "@/api/paymentApi";
+import { useUpiIntentPayment } from "@/hooks/useUpiIntentPayment";
+import { setCatalogueMarket } from "@/lib/catalogueMarket";
 
 type Draft = {
   brandId: string;
@@ -43,8 +46,64 @@ export function saveGccSitDraft(clientId: string, draft: Draft) {
 type ValidationResult = {
   currency: string;
   faceValueTotal: string;
-  payableQuote?: { amount: string; currency: "INR" } | null;
+  payableQuote?: { id?: string; amount: string; currency: "INR" } | null;
 };
+
+function GccUpiPayment({ orderNumber }: { orderNumber: string }) {
+  const started = useRef(false);
+  const { start, phase, error } = useUpiIntentPayment({
+    orderNumber,
+    onPaid: () => window.location.assign("/orders"),
+  });
+  useEffect(() => {
+    if (started.current) return;
+    started.current = true;
+    void start();
+  }, [start]);
+  return <p role="status">{error || (phase === "idle" ? "Starting UPI…" : "Check your UPI app for payment status.")}</p>;
+}
+
+function GccPayment({ item, quoteId }: { item: Draft; quoteId: string }) {
+  const [method, setMethod] = useState("UPI");
+  const [upiOrder, setUpiOrder] = useState<string>();
+  const availability = useQuery({
+    queryKey: ["gcc-payment-availability"],
+    queryFn: async ({ signal }) => (await brandApi.get<{ enabled: boolean }>("/v1/gcc/checkout/availability", { signal })).data,
+    retry: false,
+  });
+  const payment = useMutation({
+    mutationFn: async (selected: string) => {
+      const { data } = await brandApi.post<{ orderNumber: string }>("/v1/gcc/checkout/prepare",
+        { quoteId, market: item.country, brandId: item.brandId });
+      if (selected === "UPI") {
+        setUpiOrder(data.orderNumber);
+        return;
+      }
+      const result = await initiateBackendPayment(data.orderNumber, false, selected);
+      const url = result.payment_url ?? result.paymentUrl;
+      if (!result.status || !url) throw new Error("Payment could not be started.");
+      window.location.assign(url);
+    },
+  });
+
+  if (availability.isPending) return null;
+  if (!availability.data?.enabled) return <p>Payment is unavailable for this market.</p>;
+  if (upiOrder) return <GccUpiPayment orderNumber={upiOrder} />;
+  return (
+    <div className="grid gap-2">
+      <label className="grid gap-1">Payment method
+        <select value={method} onChange={(event) => setMethod(event.target.value)} disabled={payment.isPending}>
+          <option value="UPI">UPI</option>
+          <option value="CC">Credit card</option>
+          <option value="DC">Debit card</option>
+          <option value="NB">Net banking</option>
+        </select>
+      </label>
+      <Button disabled={payment.isPending} onClick={() => payment.mutate(method)}>Continue to payment</Button>
+      {payment.isError && <p role="alert">Payment could not be started. Review your selection and try again.</p>}
+    </div>
+  );
+}
 
 function SitReview({ item, clientId }: { item: Draft; clientId: string }) {
   const validation = useQuery({
@@ -73,7 +132,7 @@ function SitReview({ item, clientId }: { item: Draft; clientId: string }) {
       {validation.isPending && <p role="status" className="flex items-center gap-2 text-sm text-[#675888]"><Loader2 aria-hidden className="size-4 animate-spin" /> Checking voucher availability…</p>}
       {validation.isSuccess && (
         <div role="status" className="grid gap-1 rounded-2xl border border-emerald-100 bg-emerald-50 p-3 text-sm text-emerald-900">
-          <p className="flex items-center gap-2"><CheckCircle2 aria-hidden className="size-4 shrink-0" /> Pine Labs validated the selection.</p>
+          <p className="flex items-center gap-2"><CheckCircle2 aria-hidden className="size-4 shrink-0" />{item.country === "AE" ? "Voucher availability confirmed." : "Pine Labs validated the selection."}</p>
           <dl className="grid grid-cols-2 gap-1">
             <dt>Voucher face value</dt>
             <dd>{validation.data.currency} {validation.data.faceValueTotal}</dd>
@@ -82,7 +141,9 @@ function SitReview({ item, clientId }: { item: Draft; clientId: string }) {
               ? `${validation.data.payableQuote.currency} ${validation.data.payableQuote.amount}`
               : "Quote unavailable"}</dd>
           </dl>
-          <p>Payment is unavailable for this market.</p>
+          {validation.data.payableQuote?.id
+            ? <GccPayment item={item} quoteId={validation.data.payableQuote.id} />
+            : <p>Payment is unavailable for this market.</p>}
         </div>
       )}
       {validation.isError && <p role="alert" className="rounded-xl bg-red-50 px-3 py-2 text-sm text-red-700">{
@@ -95,7 +156,7 @@ function SitReview({ item, clientId }: { item: Draft; clientId: string }) {
   );
 }
 
-export default function GccSitCart({ clientId, review }: { clientId: string; review?: string }) {
+export default function GccSitCart({ clientId, review, country }: { clientId: string; review?: string; country?: "AE" }) {
   const [items, setItems] = useState(() => readDrafts(clientId));
   const [selected, setSelected] = useState<string>();
   const markets = useQuery({
@@ -103,7 +164,8 @@ export default function GccSitCart({ clientId, review }: { clientId: string; rev
     queryFn: async ({ signal }) => (await brandApi.get<string[]>("/v1/catalogue/sit/markets", { signal })).data,
     retry: false,
   });
-  const eligible = items.filter((item) => markets.data?.includes(item.country));
+  const eligible = items.filter((item) => markets.data?.includes(item.country)
+    && (country ? item.country === country : item.country !== "AE"));
   const draft = eligible.find((item) => draftKey(item) === (selected ?? review));
   function update(next: Draft[]) {
     localStorage.setItem(storageKey(clientId), JSON.stringify(next));
@@ -116,18 +178,20 @@ export default function GccSitCart({ clientId, review }: { clientId: string; rev
       <main className="mx-auto grid w-full max-w-3xl flex-1 content-start gap-4 px-4 py-6 sm:px-6">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <Button asChild variant="ghost" className="-ml-2 rounded-xl text-[#5636AE]"><Link href="/brands"><ArrowLeft /> Continue shopping</Link></Button>
-          <Button asChild variant="outline" className="rounded-full border-violet-200 bg-white text-[#5636AE]"><Link href="/cart">India cart</Link></Button>
+          {country === "AE"
+            ? <Button variant="outline" onClick={() => setCatalogueMarket("IN")}>Switch to India cart</Button>
+            : <Button asChild variant="outline"><Link href="/cart">India cart</Link></Button>}
         </div>
         <div className="flex items-center gap-3 rounded-3xl border border-violet-100 bg-gradient-to-br from-[#F0E7FF] via-[#F8F5FF] to-white px-5 py-4 shadow-[0_8px_24px_rgba(108,92,231,0.10)]">
           <span className="grid size-11 shrink-0 place-items-center rounded-2xl bg-white text-[#6C5CE7] shadow-sm"><ShoppingBag aria-hidden className="size-5" /></span>
-          <h1 className="text-2xl font-semibold text-[#30234F]">SIT cart</h1>
+          <h1 className="text-2xl font-semibold text-[#30234F]">{country === "AE" ? "UAE cart" : "SIT cart"}</h1>
         </div>
-        {markets.isPending && <p role="status" className="flex items-center gap-2 rounded-2xl bg-white p-5 text-sm text-[#675888]"><Loader2 className="size-4 animate-spin text-[#6C5CE7]" /> Checking SIT access…</p>}
-        {(markets.isError || markets.data?.length === 0) && <p role="status" className="rounded-2xl bg-white p-5 text-sm text-[#675888]">The SIT cart is unavailable for this session.</p>}
+        {markets.isPending && <p role="status" className="flex items-center gap-2 rounded-2xl bg-white p-5 text-sm text-[#675888]"><Loader2 className="size-4 animate-spin text-[#6C5CE7]" /> Checking cart access…</p>}
+        {(markets.isError || markets.data?.length === 0) && <p role="status" className="rounded-2xl bg-white p-5 text-sm text-[#675888]">The cart is unavailable for this session.</p>}
         {!!markets.data?.length && eligible.length === 0 && (
           <section className="cart-surface grid justify-items-center gap-3 rounded-3xl border border-violet-100 p-8 text-center">
             <span className="grid size-12 place-items-center rounded-2xl bg-[#F0E9FF] text-[#6C5CE7]"><Ticket aria-hidden className="size-6" /></span>
-            <p className="font-medium text-[#30234F]">No SIT vouchers in your cart.</p>
+            <p className="font-medium text-[#30234F]">No vouchers in your cart.</p>
             <Button asChild variant="outline" className="rounded-xl border-violet-200 text-[#5636AE]"><Link href="/brands">Browse vouchers <ArrowRight /></Link></Button>
           </section>
         )}
@@ -140,7 +204,7 @@ export default function GccSitCart({ clientId, review }: { clientId: string; rev
                   <span className="grid size-10 shrink-0 place-items-center rounded-xl bg-[#F0E9FF] text-[#6C5CE7]"><Ticket aria-hidden className="size-5" /></span>
                   <div className="min-w-0">
                     <h2 className="break-words font-semibold text-[#30234F]">{item.name}</h2>
-                    <p className="mt-1 break-words text-xs text-[#675888]">{item.country} · {item.sku}</p>
+                    {item.country !== "AE" && <p className="mt-1 break-words text-xs text-[#675888]">{item.country} · {item.sku}</p>}
                   </div>
                 </div>
                 <p className="shrink-0 text-right text-sm font-semibold tabular-nums text-[#36216B]">{item.currency} {item.denomination}<span className="block text-xs font-normal text-[#675888]">each</span></p>

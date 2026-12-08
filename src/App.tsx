@@ -14,6 +14,7 @@ import FeedbackOrchestrator from "./components/FeedbackOrchestrator";
 import { NotificationProvider } from "./contexts/NotificationContext";
 import { trackPageView } from "./lib/analytics";
 import { savePostLoginRedirect } from "./lib/postLoginRedirect";
+import { useCatalogueMarket } from "./lib/catalogueMarket";
 
 const Login = lazy(() => import("@/pages/Login"));
 const Register = lazy(() => import("@/pages/Register"));
@@ -65,6 +66,7 @@ const NO_RETURN_PREFIXES = [
 ];
 
 function AppRoutes() {
+  const market = useCatalogueMarket();
   const [location] = useLocation();
   const { isAuthenticated } = useAuthContext();
   const [onboardingComplete, setOnboardingComplete] = useState(
@@ -116,7 +118,7 @@ function AppRoutes() {
 
   return (
     <Switch>
-      <Route path="/" component={Home} />
+      <Route path="/" component={market === "AE" ? Brands : Home} />
       <Route path="/distributor" component={DistributorLandingPage} />
       <Route path="/reseller" component={ResellerLandingPage} />
       <Route path="/reseller/dashboard" component={ResellerDashboard} />
@@ -128,10 +130,10 @@ function AppRoutes() {
       <Route path="/login" component={Login} />
       <Route path="/register" component={Register} />
       <Route path="/brands" component={Brands} />
-      <Route path="/brands/:id" component={BrandDetailsPage} />
-      <Route path="/categories" component={Categories} />
-      <Route path="/offers" component={Offers} />
-      <Route path="/voucher/:id" component={VoucherDetails} />
+      <Route path="/brands/:id" component={market === "AE" ? Brands : BrandDetailsPage} />
+      <Route path="/categories" component={market === "AE" ? Brands : Categories} />
+      <Route path="/offers" component={market === "AE" ? Brands : Offers} />
+      <Route path="/voucher/:id" component={market === "AE" ? Brands : VoucherDetails} />
       <Route path="/cart" component={Cart} />
       <Route path="/payment-result" component={PaymentResult} />
       <Route path="/orders" component={Orders} />

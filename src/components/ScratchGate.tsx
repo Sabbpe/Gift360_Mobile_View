@@ -36,11 +36,12 @@ interface ScratchGateProps {
   brandName:        string;
   voucherAmount:    string;
   orderItemId:      string;
+  allowGift?: boolean;
 }
 
 export function ScratchGate({
   open, onClose, onConfirmScratch, onConfirmGift,
-  isScratchLoading, isGiftLoading, brandName, voucherAmount, orderItemId,
+  isScratchLoading, isGiftLoading, brandName, voucherAmount, orderItemId, allowGift = true,
 }: ScratchGateProps) {
   const { user } = useAuthContext();
   // The gift's "From" name defaults to the logged-in username (honours the
@@ -176,6 +177,7 @@ export function ScratchGate({
         <div className="p-6 overflow-y-auto" style={{ background: 'linear-gradient(179.75deg, #9747FF -117.65%, #FFFFFF 99.79%)' }}>
           {step === "choice" && (
             <ChoiceStep
+              allowGift={allowGift}
               onScratch={handleScratchConfirm} onGift={() => setStep("gift_form")} onLater={handleClose}
               isScratchLoading={isScratchLoading} isLoading={isLoading} rewardCoins={rewardCoins}
             />
@@ -203,9 +205,9 @@ export function ScratchGate({
 
 // ── ChoiceStep ────────────────────────────────────────────────────────────────
 
-function ChoiceStep({ onScratch, onGift, onLater, isScratchLoading, isLoading, rewardCoins }: {
+function ChoiceStep({ onScratch, onGift, onLater, isScratchLoading, isLoading, rewardCoins, allowGift }: {
   onScratch: () => void; onGift: () => void; onLater: () => void;
-  isScratchLoading: boolean; isLoading: boolean; rewardCoins: number;
+  isScratchLoading: boolean; isLoading: boolean; rewardCoins: number; allowGift: boolean;
 }) {
   return (
     <div className="space-y-3">
@@ -220,7 +222,7 @@ function ChoiceStep({ onScratch, onGift, onLater, isScratchLoading, isLoading, r
         </div>
       </button>
 
-      <button onClick={onGift} disabled={isLoading}
+      {allowGift && <button onClick={onGift} disabled={isLoading}
         className="w-full flex items-center gap-4 p-4 rounded-xl border-2 border-[rgba(151,71,255,0.3)] hover:border-[#9747FF] hover:bg-[rgba(151,71,255,0.05)] transition-all text-left disabled:opacity-50 disabled:cursor-not-allowed group">
         <div className="w-11 h-11 rounded-xl bg-[rgba(151,71,255,0.1)] group-hover:bg-[rgba(151,71,255,0.2)] flex items-center justify-center flex-shrink-0 transition-colors">
           <Gift className="h-5 w-5 text-[#9747FF]" />
@@ -235,7 +237,7 @@ function ChoiceStep({ onScratch, onGift, onLater, isScratchLoading, isLoading, r
             </p>
           )}
         </div>
-      </button>
+      </button>}
 
       <button onClick={onLater} disabled={isLoading}
         className="w-full flex items-center justify-center gap-2 py-3 px-4 rounded-xl border border-slate-200 text-slate-500 hover:text-slate-700 hover:bg-slate-50 transition-all text-sm font-medium disabled:opacity-50 min-h-[44px]">
