@@ -8,7 +8,8 @@ import { useAuthContext } from "@/contexts/AuthContext";
 import Header from "@/components/Header";
 import Footer from "@/components/Footer";
 import { Input } from "@/components/ui/input";
-import { ArrowLeft, Search, SlidersHorizontal, X } from "lucide-react";
+import { Button } from "@/components/ui/button";
+import { ArrowLeft, ArrowRight, CheckCircle2, Globe2, Loader2, Search, ShoppingBag, SlidersHorizontal, Ticket, X } from "lucide-react";
 import FilterSidebar from "@/components/FilterSidebar";
 import { useQueryLocation } from "@/hooks/useQueryLocation";
 import { useFilterMeta } from "@/hooks/useFilterMeta";
@@ -113,15 +114,15 @@ function SitSelection({ brand, productPath, country, clientId }: {
   }
 
   return (
-    <form className="mt-4 grid gap-3 border-t pt-4" onSubmit={(event) => {
+    <form className="mt-5 grid gap-4 border-t border-violet-100 pt-5" onSubmit={(event) => {
       event.preventDefault();
       if (!selection.isPending) selection.mutate();
     }}>
-      <fieldset disabled={selection.isPending} className="grid gap-3">
-        <label className="grid gap-1 text-sm">
+      <fieldset disabled={selection.isPending} className="grid items-end gap-3 sm:grid-cols-[minmax(0,1fr)_7rem]">
+        <label className="grid gap-1.5 text-sm font-medium text-[#30234F]">
           Denomination ({brand.currency_code})
           {fixed ? (
-            <select required className="rounded-lg border px-3 py-2" value={amount} onChange={(event) => {
+            <select required className="h-11 rounded-xl border border-violet-100 bg-[#FBF9FF] px-3 outline-none focus:ring-2 focus:ring-violet-400" value={amount} onChange={(event) => {
               setAmount(event.target.value);
               setSaved(false);
               selection.reset();
@@ -130,27 +131,28 @@ function SitSelection({ brand, productPath, country, clientId }: {
               {denominations.map((value, index) => <option key={`${value}-${index}`} value={value}>{value}</option>)}
             </select>
           ) : (
-            <Input required inputMode="decimal" pattern="[0-9]+([.][0-9]+)?" value={amount} onChange={(event) => {
+            <Input required className="h-11 rounded-xl border-violet-100 bg-[#FBF9FF]" inputMode="decimal" pattern="[0-9]+([.][0-9]+)?" value={amount} onChange={(event) => {
               setAmount(event.target.value);
               setSaved(false);
               selection.reset();
             }} />
           )}
         </label>
-        <label className="grid gap-1 text-sm">
+        <label className="grid gap-1.5 text-sm font-medium text-[#30234F]">
           Quantity
-          <Input required type="number" min={1} max={stock} step={1} value={quantity} onChange={(event) => {
+          <Input required className="h-11 rounded-xl border-violet-100 bg-[#FBF9FF]" type="number" min={1} max={stock} step={1} value={quantity} onChange={(event) => {
             setQuantity(event.target.value);
             setSaved(false);
             selection.reset();
           }} />
         </label>
-        <button type="submit" className="rounded-lg border px-3 py-2 text-sm font-medium">
+        <Button type="submit" variant="outline" className="h-11 rounded-xl border-violet-200 bg-white text-[#5636AE] sm:col-span-2">
+          {selection.isPending && <Loader2 className="animate-spin" />}
           {selection.isPending ? "Checking selection…" : "Check voucher value"}
-        </button>
+        </Button>
       </fieldset>
       {selection.isError && (
-        <p role="alert" className="text-sm text-red-700">
+        <p role="alert" className="rounded-xl bg-red-50 px-3 py-2 text-sm text-red-700">
           {isAxiosError<{ message?: string }>(selection.error)
             && [409, 422, 503].includes(selection.error.response?.status ?? 0)
             ? selection.error.response?.data?.message ?? "Couldn’t check this selection."
@@ -159,14 +161,17 @@ function SitSelection({ brand, productPath, country, clientId }: {
       )}
       {selection.data && (
         <>
-          <p role="status">Total voucher face value: {selection.data.currency} {selection.data.faceValueTotal}</p>
-          <div className="flex flex-wrap gap-2">
-            <button type="button" className="rounded border px-3 py-2" onClick={() => saveSelection(false)}>Add to Cart</button>
-            <button type="button" className="rounded border px-3 py-2" onClick={() => saveSelection(true)}>Buy Now</button>
+          <div role="status" className="flex flex-wrap items-center justify-between gap-1 rounded-2xl border border-violet-100 bg-[#F7F2FF] px-4 py-3">
+            <span className="text-sm text-[#675888]">Total voucher face value</span>
+            <strong className="text-lg tabular-nums text-[#36216B]">{selection.data.currency} {selection.data.faceValueTotal}</strong>
+          </div>
+          <div className="grid grid-cols-2 gap-2">
+            <Button type="button" variant="outline" className="h-11 rounded-xl border-violet-200 bg-white px-2 text-[#5636AE]" onClick={() => saveSelection(false)}><ShoppingBag /> Add to Cart</Button>
+            <Button type="button" className="h-11 rounded-xl border-0 bg-[#6C5CE7] px-2 font-semibold text-white shadow-md shadow-violet-200 hover:bg-[#5B4BD6]" onClick={() => saveSelection(true)}>Buy Now <ArrowRight /></Button>
           </div>
         </>
       )}
-      {saved && <a href="/cart?gcc=1" className="underline">Saved. Open SIT cart</a>}
+      {saved && <a href="/cart?gcc=1" className="inline-flex items-center gap-2 text-sm font-medium text-[#5636AE] underline-offset-4 hover:underline"><CheckCircle2 className="size-4" /> Saved. Open SIT cart</a>}
     </form>
   );
 }
@@ -188,16 +193,16 @@ function MarketBrandList({ country, clientId, sit = false }: { country: string; 
       (await brandApi.get<MarketBrand>(`${sitPath}/${encodeURIComponent(selectedBrandId!)}`, { signal })).data,
   });
 
-  if (brands.isPending) return <p role="status">Loading vouchers…</p>;
+  if (brands.isPending) return <p role="status" className="flex items-center gap-2 rounded-2xl bg-white p-5 text-sm text-[#675888]"><Loader2 className="size-4 animate-spin text-[#6C5CE7]" /> Loading vouchers…</p>;
   if (brands.isError) {
-    return <p role="alert">Couldn’t load vouchers. <button type="button" className="underline" onClick={() => brands.refetch()}>Try again</button></p>;
+    return <p role="alert" className="rounded-2xl bg-white p-5 text-sm text-[#675888]">Couldn’t load vouchers. <button type="button" className="font-medium text-[#5636AE] underline" onClick={() => brands.refetch()}>Try again</button></p>;
   }
-  if (!brands.data.length) return <p>No vouchers are available in this market.</p>;
+  if (!brands.data.length) return <p className="rounded-2xl border border-violet-100 bg-white px-5 py-8 text-center text-sm text-[#675888]">No vouchers are available in this market.</p>;
 
   if (selectedBrandId) {
     return (
-      <section className="rounded-2xl bg-white p-4 shadow-sm">
-        <button type="button" className="mb-3 underline" onClick={() => setSelectedBrandId(undefined)}>Back to vouchers</button>
+      <section className="rounded-3xl border border-violet-100 bg-white p-4 shadow-[0_12px_32px_rgba(108,92,231,0.12)] sm:p-6">
+        <Button type="button" variant="ghost" size="sm" className="mb-3 -ml-2 text-[#5636AE]" onClick={() => setSelectedBrandId(undefined)}><ArrowLeft /> Back to vouchers</Button>
         {details.isPending && <p role="status">Loading voucher details…</p>}
         {details.isError && <p role="alert">Couldn’t load voucher details. <button type="button" className="underline" onClick={() => details.refetch()}>Try again</button></p>}
         {details.data && (
@@ -212,11 +217,11 @@ function MarketBrandList({ country, clientId, sit = false }: { country: string; 
   }
 
   return (
-    <ul className="grid gap-3 sm:grid-cols-2">
+    <ul className="grid gap-4 sm:grid-cols-2">
       {brands.data.map((brand) => (
-        <li key={brand.brand_id} className="rounded-2xl bg-white p-4 shadow-sm">
+        <li key={brand.brand_id} className="rounded-3xl border border-violet-100 bg-white p-4 shadow-[0_8px_24px_rgba(108,92,231,0.10)] sm:p-5">
           <MarketBrandSummary brand={brand} sit={sit} />
-          {sit && <button type="button" className="mt-3 underline" onClick={() => setSelectedBrandId(brand.brand_id)}>View details</button>}
+          {sit && <Button type="button" variant="outline" className="mt-4 w-full justify-between rounded-xl border-violet-200 bg-white text-[#5636AE]" onClick={() => setSelectedBrandId(brand.brand_id)}>View details <ArrowRight /></Button>}
         </li>
       ))}
     </ul>
@@ -238,15 +243,20 @@ function MarketBrandSummary({ brand, sit = false }: { brand: MarketBrand; sit?: 
   const denominations = parseDenominations(denominationList).map((value) => money.format(Number(value)));
   return (
     <>
-      <h2 className="font-semibold">{brand.brand_name}</h2>
-      <p>{sit ? `SIT mapping: ${brand.currency_code}` : currency}</p>
-      {providerCurrency && <p>Provider currency: {providerCurrency}</p>}
+      <div className="flex min-w-0 items-center gap-3">
+        <span className="grid size-11 shrink-0 place-items-center rounded-2xl bg-[#F0E9FF] text-[#6C5CE7]"><Ticket aria-hidden className="size-5" /></span>
+        <div className="min-w-0">
+          <h2 className="break-words text-lg font-semibold leading-tight text-[#30234F]">{brand.brand_name}</h2>
+          <p className="mt-1 text-xs font-medium text-[#675888]">{sit ? `SIT mapping: ${brand.currency_code}` : currency}</p>
+        </div>
+      </div>
+      {providerCurrency && <p className="mt-3 text-sm text-[#675888]">Provider currency: <strong className="text-[#36216B]">{providerCurrency}</strong></p>}
       {providerCurrency && providerCurrency !== brand.currency_code && (
         <p role="status" className="text-amber-900">Provider currency differs from the SIT mapping. Purchase is unavailable.</p>
       )}
-      {denominations.length > 0 ? <p>{denominations.join(", ")}</p> : range && <p>{range}</p>}
+      {denominations.length > 0 ? <p className="mt-2 break-words text-sm font-semibold text-[#36216B]">{denominations.join(", ")}</p> : range && <p className="mt-2 font-semibold tabular-nums text-[#36216B]">{range}</p>}
       {sit && (
-        <dl className="mt-3 grid grid-cols-2 gap-1 text-sm">
+        <dl className="mt-4 grid grid-cols-[minmax(0,1fr)_minmax(0,1fr)] gap-x-3 gap-y-2 rounded-2xl bg-[#F8F5FF] px-3.5 py-3 text-sm text-[#675888] [&_dd]:break-words [&_dd]:font-medium [&_dd]:text-[#30234F]">
           <dt>SKU</dt><dd>{brand.brand_code}</dd>
           {(brand.provider_price_type ?? brand.brand_type) && <><dt>Denomination type</dt><dd>{brand.provider_price_type ?? brand.brand_type}</dd></>}
           {brand.availability && <><dt>Catalogue availability</dt><dd>{brand.availability}</dd></>}
@@ -1023,26 +1033,38 @@ const handleVoucherSelect = (voucher: TopBrandVoucher) => {
     (activeFiltersCount > 0 && filterLoading);
 
   const sitEntry = clientId && sitMarkets.length > 0 && (
-    <button type="button" className="rounded-lg border bg-white px-3 py-2 text-sm" onClick={() => setSitCountry(sitMarkets[0])}>
-      Open SIT catalogue
-    </button>
+    <Button type="button" variant="outline" className="rounded-full border-violet-200 bg-[#F8F5FF] text-[#5636AE]" onClick={() => setSitCountry(sitMarkets[0])}>
+      <Globe2 /> Open SIT catalogue <ArrowRight />
+    </Button>
   );
 
   if (activeSitCountry || market !== "IN") {
     return (
-      <div className="min-h-screen bg-[#f3f5f9]">
+      <div className="min-h-screen bg-[#f3f5f9] pb-20 lg:pb-0">
         <Header />
         <main className="mx-auto grid max-w-5xl gap-4 px-4 py-6">
           {activeSitCountry ? (
             <>
-              <button type="button" className="justify-self-start underline" onClick={() => setSitCountry(undefined)}>Back to catalogue</button>
-              <label className="flex items-center gap-3 text-sm font-medium">
-                Country
-                <select className="rounded-lg border bg-white px-3 py-2" value={activeSitCountry} onChange={(event) => setSitCountry(event.target.value)}>
-                  {sitMarkets.map((country) => <option key={country} value={country}>{marketNames[country]}</option>)}
-                </select>
-              </label>
-              <h1 className="text-xl font-semibold">{marketNames[activeSitCountry]} SIT vouchers</h1>
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <Button type="button" variant="ghost" className="-ml-2 rounded-xl text-[#5636AE]" onClick={() => setSitCountry(undefined)}>
+                  <ArrowLeft /> Back to catalogue
+                </Button>
+                <Button asChild variant="outline" className="rounded-full border-violet-200 bg-white text-[#5636AE]">
+                  <a href="/cart?gcc=1"><ShoppingBag /> SIT cart</a>
+                </Button>
+              </div>
+              <section className="flex flex-wrap items-center justify-between gap-4 rounded-3xl border border-violet-100 bg-gradient-to-br from-[#F0E7FF] via-[#F8F5FF] to-white px-5 py-5 shadow-[0_8px_24px_rgba(108,92,231,0.10)] sm:px-6">
+                <div className="flex items-center gap-3">
+                  <span className="grid size-11 shrink-0 place-items-center rounded-2xl bg-white text-[#6C5CE7] shadow-sm"><Globe2 aria-hidden className="size-5" /></span>
+                  <h1 className="text-xl font-semibold leading-tight text-[#30234F] sm:text-2xl">{marketNames[activeSitCountry]} SIT vouchers</h1>
+                </div>
+                <label className="flex items-center gap-2 text-sm font-medium text-[#30234F]">
+                  Country
+                  <select className="h-10 rounded-xl border border-violet-200 bg-white px-3 text-[#36216B] outline-none focus:ring-2 focus:ring-violet-400" value={activeSitCountry} onChange={(event) => setSitCountry(event.target.value)}>
+                    {sitMarkets.map((country) => <option key={country} value={country}>{marketNames[country]}</option>)}
+                  </select>
+                </label>
+              </section>
               <MarketBrandList key={`sit-${activeSitCountry}-${clientId}`} country={activeSitCountry} clientId={clientId} sit />
             </>
           ) : (

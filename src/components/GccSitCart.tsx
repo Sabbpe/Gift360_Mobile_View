@@ -3,6 +3,11 @@ import { useMutation, useQuery } from "@tanstack/react-query";
 import { isAxiosError } from "axios";
 import { Link } from "wouter";
 import Header from "@/components/Header";
+import Footer from "@/components/Footer";
+import MobileBottomNav from "@/components/MobileBottomNav";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { ArrowLeft, ArrowRight, CheckCircle2, Loader2, ShieldCheck, ShoppingBag, Ticket, Trash2 } from "lucide-react";
 import { brandApi } from "@/lib/valuedesignApi";
 
 type Draft = {
@@ -66,28 +71,39 @@ function SitReview({ item }: { item: Draft }) {
   }
 
   return (
-    <form onSubmit={submit} onChange={() => validation.reset()} className="grid gap-3 rounded-2xl border bg-white p-4">
-      <h2 className="font-semibold">Review {item.name}</h2>
-      <p className="text-sm">Billing and delivery use the same contact for this SIT validation.</p>
-      <fieldset disabled={validation.isPending} className="grid gap-2 sm:grid-cols-2">
+    <form onSubmit={submit} onChange={() => validation.reset()} className="cart-surface grid gap-4 rounded-3xl border border-violet-100 p-4 shadow-[0_12px_32px_rgba(108,92,231,0.12)] sm:p-6">
+      <div className="flex items-start gap-3">
+        <span className="grid size-10 shrink-0 place-items-center rounded-xl bg-[#F0E9FF] text-[#6C5CE7]"><ShieldCheck aria-hidden className="size-5" /></span>
+        <div className="min-w-0">
+          <h2 className="break-words text-lg font-semibold leading-tight text-[#30234F]">Review {item.name}</h2>
+          <p className="mt-1 text-sm text-[#675888]">Use the same contact for billing and delivery.</p>
+        </div>
+      </div>
+      <fieldset disabled={validation.isPending} className="grid gap-3 sm:grid-cols-2">
         {contactFields.map(({ key, label, max }) => (
-          <label key={key} className="grid gap-1 text-sm">
+          <label key={key} className="grid gap-1.5 text-sm font-medium text-[#30234F]">
             {label}
-            <input name={key} required={key !== "line2"} maxLength={max}
-              type={key === "email" ? "email" : key === "telephone" ? "tel" : "text"} className="rounded border p-2" />
+            <Input name={key} required={key !== "line2"} maxLength={max}
+              type={key === "email" ? "email" : key === "telephone" ? "tel" : "text"} className="h-11 rounded-xl border-violet-100 bg-[#FBF9FF]" />
           </label>
         ))}
-        <button type="submit" className="rounded border p-2 sm:col-span-2">
+        <Button type="submit" className="cart-gradient-fill mt-1 h-11 rounded-xl border-0 font-semibold shadow-md shadow-violet-200 sm:col-span-2">
+          {validation.isPending && <Loader2 className="animate-spin" />}
           {validation.isPending ? "Validating…" : "Validate with Pine Labs"}
-        </button>
+        </Button>
       </fieldset>
-      {validation.data && <p role="status">Pine Labs validated the selection. Voucher face value: {validation.data.currency} {validation.data.faceValueTotal}.</p>}
-      {validation.isError && <p role="alert">{
+      {validation.data && (
+        <div role="status" className="flex items-start gap-2 rounded-2xl border border-emerald-100 bg-emerald-50 p-3 text-sm text-emerald-900">
+          <CheckCircle2 aria-hidden className="mt-0.5 size-4 shrink-0" />
+          <p>Pine Labs validated the selection. <strong>Voucher face value: {validation.data.currency} {validation.data.faceValueTotal}.</strong></p>
+        </div>
+      )}
+      {validation.isError && <p role="alert" className="rounded-xl bg-red-50 px-3 py-2 text-sm text-red-700">{
         isAxiosError<{ message?: string }>(validation.error) && validation.error.response?.status === 422
           ? validation.error.response.data?.message ?? "Pine Labs rejected this selection."
           : "SIT validation is unavailable. Payment remains disabled."
       }</p>}
-      <p className="text-sm text-gray-600">Payment and order submission are disabled.</p>
+      <p className="text-center text-xs text-[#675888]">Payment and order submission are disabled.</p>
     </form>
   );
 }
@@ -108,37 +124,59 @@ export default function GccSitCart({ clientId, review }: { clientId: string; rev
   }
 
   return (
-    <>
+    <div className="cart-color-system flex min-h-screen flex-col bg-[#F6F3FC] pb-20 lg:pb-0">
       <Header />
-      <main className="mx-auto grid max-w-3xl gap-4 px-4 py-6">
-        <div className="flex flex-wrap gap-4"><Link href="/brands">Continue shopping</Link><Link href="/cart">India cart</Link></div>
-        <h1 className="text-xl font-semibold">SIT cart</h1>
-        {markets.isPending && <p role="status">Checking SIT access…</p>}
-        {(markets.isError || markets.data?.length === 0) && <p role="status">The SIT cart is unavailable for this session.</p>}
-        {!!markets.data?.length && eligible.length === 0 && <p>No SIT vouchers in your cart.</p>}
+      <main className="mx-auto grid w-full max-w-3xl flex-1 content-start gap-4 px-4 py-6 sm:px-6">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <Button asChild variant="ghost" className="-ml-2 rounded-xl text-[#5636AE]"><Link href="/brands"><ArrowLeft /> Continue shopping</Link></Button>
+          <Button asChild variant="outline" className="rounded-full border-violet-200 bg-white text-[#5636AE]"><Link href="/cart">India cart</Link></Button>
+        </div>
+        <div className="flex items-center gap-3 rounded-3xl border border-violet-100 bg-gradient-to-br from-[#F0E7FF] via-[#F8F5FF] to-white px-5 py-4 shadow-[0_8px_24px_rgba(108,92,231,0.10)]">
+          <span className="grid size-11 shrink-0 place-items-center rounded-2xl bg-white text-[#6C5CE7] shadow-sm"><ShoppingBag aria-hidden className="size-5" /></span>
+          <h1 className="text-2xl font-semibold text-[#30234F]">SIT cart</h1>
+        </div>
+        {markets.isPending && <p role="status" className="flex items-center gap-2 rounded-2xl bg-white p-5 text-sm text-[#675888]"><Loader2 className="size-4 animate-spin text-[#6C5CE7]" /> Checking SIT access…</p>}
+        {(markets.isError || markets.data?.length === 0) && <p role="status" className="rounded-2xl bg-white p-5 text-sm text-[#675888]">The SIT cart is unavailable for this session.</p>}
+        {!!markets.data?.length && eligible.length === 0 && (
+          <section className="cart-surface grid justify-items-center gap-3 rounded-3xl border border-violet-100 p-8 text-center">
+            <span className="grid size-12 place-items-center rounded-2xl bg-[#F0E9FF] text-[#6C5CE7]"><Ticket aria-hidden className="size-6" /></span>
+            <p className="font-medium text-[#30234F]">No SIT vouchers in your cart.</p>
+            <Button asChild variant="outline" className="rounded-xl border-violet-200 text-[#5636AE]"><Link href="/brands">Browse vouchers <ArrowRight /></Link></Button>
+          </section>
+        )}
         {eligible.map((item) => {
           const key = draftKey(item);
           return (
-            <section key={key} className="grid gap-2 rounded-2xl border bg-white p-4">
-              <h2 className="font-semibold">{item.name}</h2>
-              <p>{item.country} · {item.sku} · {item.currency} {item.denomination} each</p>
-              <div className="flex items-center gap-3">
-                <label>Quantity <input type="number" min="1" step="1" value={item.quantity} className="w-20 rounded border p-1"
+            <section key={key} className={`cart-surface grid gap-4 rounded-3xl border p-4 shadow-[0_12px_32px_rgba(108,92,231,0.12)] sm:p-5 ${draft === item ? "border-violet-300" : "border-violet-100"}`}>
+              <div className="flex items-start justify-between gap-3">
+                <div className="flex min-w-0 items-center gap-3">
+                  <span className="grid size-10 shrink-0 place-items-center rounded-xl bg-[#F0E9FF] text-[#6C5CE7]"><Ticket aria-hidden className="size-5" /></span>
+                  <div className="min-w-0">
+                    <h2 className="break-words font-semibold text-[#30234F]">{item.name}</h2>
+                    <p className="mt-1 break-words text-xs text-[#675888]">{item.country} · {item.sku}</p>
+                  </div>
+                </div>
+                <p className="shrink-0 text-right text-sm font-semibold tabular-nums text-[#36216B]">{item.currency} {item.denomination}<span className="block text-xs font-normal text-[#675888]">each</span></p>
+              </div>
+              <div className="flex flex-wrap items-center gap-2 border-t border-violet-100 pt-3">
+                <label className="flex items-center gap-2 text-sm font-medium text-[#30234F]">Quantity <Input type="number" min="1" step="1" value={item.quantity} className="h-9 w-16 rounded-xl border-violet-100 bg-[#FBF9FF]"
                   onChange={(event) => {
                     const quantity = event.target.valueAsNumber;
                     if (Number.isSafeInteger(quantity) && quantity > 0) {
                       update(items.map((current) => draftKey(current) === key ? { ...current, quantity } : current));
                     }
                   }} /></label>
-                <button type="button" className="underline" onClick={() => update(items.filter((current) => draftKey(current) !== key))}>Remove</button>
-                <button type="button" className="rounded border px-3 py-1" onClick={() => setSelected(key)}>Review selection</button>
+                <Button type="button" variant="ghost" size="icon" aria-label={`Remove ${item.name}`} className="rounded-xl text-[#675888] hover:text-red-700" onClick={() => update(items.filter((current) => draftKey(current) !== key))}><Trash2 /></Button>
+                <Button type="button" variant="outline" size="sm" className="ml-auto rounded-xl border-violet-200 text-[#5636AE]" onClick={() => setSelected(key)}>Review selection <ArrowRight /></Button>
               </div>
             </section>
           );
         })}
-        {eligible.length > 1 && <p className="text-sm">Review each voucher separately. SIT orders do not combine currencies or markets.</p>}
+        {eligible.length > 1 && <p className="text-sm text-[#675888]">Review each voucher separately by currency and market.</p>}
         {draft && <SitReview key={`${selected}/${draft.quantity}`} item={draft} />}
       </main>
-    </>
+      <Footer />
+      <MobileBottomNav />
+    </div>
   );
 }
