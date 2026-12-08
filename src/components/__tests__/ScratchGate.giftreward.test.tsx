@@ -1,4 +1,4 @@
-import { describe, it, expect, vi, beforeEach } from "vitest";
+import { afterEach, describe, it, expect, vi, beforeEach } from "vitest";
 import { render, screen, fireEvent } from "@testing-library/react";
 import { ScratchGate } from "../ScratchGate";
 
@@ -28,7 +28,12 @@ const renderGate = (voucherAmount: string) =>
     />
   );
 
-beforeEach(() => { state.config = { enabled: true, coins: 10, minVoucherValue: 50, monthlyCap: 3 }; });
+beforeEach(() => {
+  state.config = { enabled: true, coins: 10, minVoucherValue: 50, monthlyCap: 3 };
+  vi.stubGlobal("localStorage", { getItem: vi.fn().mockReturnValue(null) });
+});
+
+afterEach(() => vi.unstubAllGlobals());
 
 describe("reveal-or-gift screen and the gifting reward", () => {
   it("a voucher of 100 shows 'Gift and get 10 SuperCoins' next to Gift to someone", () => {
