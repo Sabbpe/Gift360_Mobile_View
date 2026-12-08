@@ -110,13 +110,13 @@ function SitReview({ item, clientId }: { item: Draft; clientId: string }) {
     queryKey: ["gcc-review", clientId, draftKey(item), item.quantity],
     queryFn: async ({ signal }) => {
       const response = await brandApi.post<ValidationResult>(
-        `/v1/catalogue/sit/${encodeURIComponent(item.country)}/brands/${encodeURIComponent(item.brandId)}/validate`,
+        `/v1/catalogue/sit/${encodeURIComponent(item.country)}/brands/${encodeURIComponent(item.brandId)}/${item.country === "AE" ? "quote" : "validate"}`,
         { denomination: item.denomination, quantity: item.quantity },
         { signal },
       );
       if (response.status !== 200 || response.data.currency !== item.currency
         || typeof response.data.faceValueTotal !== "string") {
-        throw new Error("Unexpected provider validation response");
+        throw new Error("Unexpected checkout review response");
       }
       return response.data;
     },
@@ -132,7 +132,7 @@ function SitReview({ item, clientId }: { item: Draft; clientId: string }) {
       {validation.isPending && <p role="status" className="flex items-center gap-2 text-sm text-[#675888]"><Loader2 aria-hidden className="size-4 animate-spin" /> Checking voucher availability…</p>}
       {validation.isSuccess && (
         <div role="status" className="grid gap-1 rounded-2xl border border-emerald-100 bg-emerald-50 p-3 text-sm text-emerald-900">
-          <p className="flex items-center gap-2"><CheckCircle2 aria-hidden className="size-4 shrink-0" />{item.country === "AE" ? "Voucher availability confirmed." : "Pine Labs validated the selection."}</p>
+          <p className="flex items-center gap-2"><CheckCircle2 aria-hidden className="size-4 shrink-0" />{item.country === "AE" ? "Voucher selection checked." : "Pine Labs validated the selection."}</p>
           <dl className="grid grid-cols-2 gap-1">
             <dt>Voucher face value</dt>
             <dd>{validation.data.currency} {validation.data.faceValueTotal}</dd>
