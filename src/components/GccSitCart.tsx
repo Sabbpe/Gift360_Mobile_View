@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { useState } from "react";
 import { useMutation, useQuery } from "@tanstack/react-query";
 import { isAxiosError } from "axios";
 import { Link } from "wouter";
@@ -10,7 +10,7 @@ import { Input } from "@/components/ui/input";
 import { ArrowLeft, ArrowRight, CheckCircle2, Loader2, ShieldCheck, ShoppingBag, Ticket, Trash2 } from "lucide-react";
 import { brandApi } from "@/lib/valuedesignApi";
 import { initiateBackendPayment } from "@/api/paymentApi";
-import { useUpiIntentPayment } from "@/hooks/useUpiIntentPayment";
+import PayUsingSheet from "@/components/PayUsingSheet";
 import { setCatalogueMarket } from "@/lib/catalogueMarket";
 
 type Draft = {
@@ -49,21 +49,7 @@ type ValidationResult = {
   payableQuote?: { id?: string; amount: string; currency: "INR" } | null;
 };
 
-function GccUpiPayment({ orderNumber }: { orderNumber: string }) {
-  const started = useRef(false);
-  const { start, phase, error } = useUpiIntentPayment({
-    orderNumber,
-    onPaid: () => window.location.assign("/orders"),
-  });
-  useEffect(() => {
-    if (started.current) return;
-    started.current = true;
-    void start();
-  }, [start]);
-  return <p role="status">{error || (phase === "idle" ? "Starting UPI…" : "Check your UPI app for payment status.")}</p>;
-}
-
-function GccPayment({ item, quoteId }: { item: Draft; quoteId: string }) {
+function GccPayment({ item, quoteId, amount }: { item: Draft; quoteId: string; amount: string }) {
   const [method, setMethod] = useState("UPI");
   const [upiOrder, setUpiOrder] = useState<string>();
   const availability = useQuery({
@@ -88,7 +74,10 @@ function GccPayment({ item, quoteId }: { item: Draft; quoteId: string }) {
 
   if (availability.isPending) return null;
   if (!availability.data?.enabled) return <p>Payment is unavailable for this market.</p>;
-  if (upiOrder) return <GccUpiPayment orderNumber={upiOrder} />;
+  if (upiOrder) return <PayUsingSheet open orderNumber={upiOrder} cashAmount={Number(amount)}
+    methods={[]} amountLabel={`INR ${amount}`} onClose={() => setUpiOrder(undefined)}
+    onLeavePending={() => window.location.assign("/orders")} onPaid={() => window.location.assign("/orders")}
+    onCardMethod={code => { setUpiOrder(undefined); payment.mutate(code); }} />;
   return (
     <div className="grid gap-2">
       <label className="grid gap-1">Payment method
@@ -142,7 +131,7 @@ function SitReview({ item, clientId }: { item: Draft; clientId: string }) {
               : "Quote unavailable"}</dd>
           </dl>
           {validation.data.payableQuote?.id
-            ? <GccPayment item={item} quoteId={validation.data.payableQuote.id} />
+            ? <GccPayment item={item} quoteId={validation.data.payableQuote.id} amount={validation.data.payableQuote.amount} />
             : <p>Payment is unavailable for this market.</p>}
         </div>
       )}
