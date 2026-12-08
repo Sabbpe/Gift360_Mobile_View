@@ -1,6 +1,8 @@
 import PageBackdrop from "@/components/PageBackdrop";
 import { useState, useMemo, useEffect, useRef } from "react";
 import { useQuery } from "@tanstack/react-query";
+import { brandApi } from "@/lib/valuedesignApi";
+import { useAuthContext } from "@/contexts/AuthContext";
 import Header from "@/components/Header";
 import Footer from "@/components/Footer";
 import { Input } from "@/components/ui/input";
@@ -32,6 +34,114 @@ interface FilterState {
   sortBy: string;
   discountRanges: string[];
   sortOrder: string;
+}
+
+interface MarketBrand {
+  brand_id: string;
+  brand_code?: string;
+  brand_name: string;
+  currency_code: string;
+  denomination_list: string | null;
+  min_price: number | null;
+  max_price: number | null;
+  brand_type?: string;
+  availability?: string | null;
+  stock_available?: string | null;
+  provider_currency_code?: string;
+  provider_price_type?: string | null;
+  provider_min_price?: string | null;
+  provider_max_price?: string | null;
+  provider_denomination_list?: string | null;
+}
+
+const marketNames: Record<string, string> = {
+  IN: "India", AE: "United Arab Emirates", SA: "Saudi Arabia", OM: "Oman",
+  KW: "Kuwait", QA: "Qatar", BH: "Bahrain",
+};
+const marketStorageKey = "gift360.catalogue.market";
+
+function MarketBrandList({ country, clientId, sit = false }: { country: string; clientId?: string; sit?: boolean }) {
+  const [selectedBrandId, setSelectedBrandId] = useState<string>();
+  const sitPath = `/v1/catalogue/sit/${country}/brands`;
+  const brands = useQuery({
+    queryKey: ["market-brands", country, clientId, sit],
+    queryFn: async ({ signal }) =>
+      sit
+        ? (await brandApi.get<MarketBrand[]>(sitPath, { signal })).data
+        : (await brandApi.post<MarketBrand[]>("/v1/fetchbrands", { countryCode: country }, { signal })).data,
+  });
+  const details = useQuery({
+    queryKey: ["sit-brand-details", country, clientId, selectedBrandId],
+    enabled: sit && !!selectedBrandId,
+    queryFn: async ({ signal }) =>
+      (await brandApi.get<MarketBrand>(`${sitPath}/${encodeURIComponent(selectedBrandId!)}`, { signal })).data,
+  });
+
+  if (brands.isPending) return <p role="status">Loading vouchers…</p>;
+  if (brands.isError) {
+    return <p role="alert">Couldn’t load vouchers. <button type="button" className="underline" onClick={() => brands.refetch()}>Try again</button></p>;
+  }
+  if (!brands.data.length) return <p>No vouchers are available in this market.</p>;
+
+  if (selectedBrandId) {
+    return (
+      <section className="rounded-2xl bg-white p-4 shadow-sm">
+        <button type="button" className="mb-3 underline" onClick={() => setSelectedBrandId(undefined)}>Back to vouchers</button>
+        {details.isPending && <p role="status">Loading voucher details…</p>}
+        {details.isError && <p role="alert">Couldn’t load voucher details. <button type="button" className="underline" onClick={() => details.refetch()}>Try again</button></p>}
+        {details.data && <MarketBrandSummary brand={details.data} sit />}
+      </section>
+    );
+  }
+
+  return (
+    <ul className="grid gap-3 sm:grid-cols-2">
+      {brands.data.map((brand) => (
+        <li key={brand.brand_id} className="rounded-2xl bg-white p-4 shadow-sm">
+          <MarketBrandSummary brand={brand} sit={sit} />
+          {sit && <button type="button" className="mt-3 underline" onClick={() => setSelectedBrandId(brand.brand_id)}>View details</button>}
+        </li>
+      ))}
+    </ul>
+  );
+}
+
+function MarketBrandSummary({ brand, sit = false }: { brand: MarketBrand; sit?: boolean }) {
+  const providerCurrency = brand.provider_currency_code;
+  const currency = providerCurrency ?? brand.currency_code;
+  const minPrice = providerCurrency ? brand.provider_min_price : brand.min_price;
+  const maxPrice = providerCurrency ? brand.provider_max_price : brand.max_price;
+  const denominationList = providerCurrency ? brand.provider_denomination_list : brand.denomination_list;
+  const money = new Intl.NumberFormat("en", {
+    style: "currency", currency, currencyDisplay: "code",
+  });
+  const range = minPrice == null || maxPrice == null || !Number.isFinite(Number(minPrice)) || !Number.isFinite(Number(maxPrice))
+    ? null
+    : [money.format(Number(minPrice)), money.format(Number(maxPrice))].join(" – ");
+  const denominations = (denominationList ?? "")
+    .replace(/^\[|\]$/g, "")
+    .split(",")
+    .filter((value) => /^\s*\d+(\.\d+)?\s*$/.test(value))
+    .map((value) => money.format(Number(value)));
+  return (
+    <>
+      <h2 className="font-semibold">{brand.brand_name}</h2>
+      <p>{sit ? `SIT mapping: ${brand.currency_code}` : currency}</p>
+      {providerCurrency && <p>Provider currency: {providerCurrency}</p>}
+      {providerCurrency && providerCurrency !== brand.currency_code && (
+        <p role="status" className="text-amber-900">Provider currency differs from the SIT mapping. Purchase is unavailable.</p>
+      )}
+      {denominations.length > 0 ? <p>{denominations.join(", ")}</p> : range && <p>{range}</p>}
+      {sit && (
+        <dl className="mt-3 grid grid-cols-2 gap-1 text-sm">
+          <dt>SKU</dt><dd>{brand.brand_code}</dd>
+          {(brand.provider_price_type ?? brand.brand_type) && <><dt>Denomination type</dt><dd>{brand.provider_price_type ?? brand.brand_type}</dd></>}
+          {brand.availability && <><dt>Catalogue availability</dt><dd>{brand.availability}</dd></>}
+          {brand.stock_available != null && <><dt>Catalogue stock</dt><dd>{brand.stock_available}</dd></>}
+        </dl>
+      )}
+    </>
+  );
 }
 
 interface Brand {
@@ -82,6 +192,41 @@ function useSearchParams() {
 
 
 export default function Brands() {
+  const { user, isAuthenticated } = useAuthContext();
+  const clientId = isAuthenticated ? user?.clientId : undefined;
+  const [sitCountry, setSitCountry] = useState<string>();
+  const { data: sitMarkets = [] } = useQuery({
+    queryKey: ["sit-catalogue-markets", clientId],
+    enabled: !!clientId,
+    retry: false,
+    queryFn: async ({ signal }) => (await brandApi.get<string[]>("/v1/catalogue/sit/markets", { signal })).data,
+  });
+  const activeSitCountry = clientId && sitCountry && sitMarkets.includes(sitCountry) ? sitCountry : undefined;
+  const [savedMarket, setSavedMarket] = useState(() => localStorage.getItem(marketStorageKey) ?? "IN");
+  const { data: markets = [] } = useQuery({
+    queryKey: ["catalogue-markets", clientId],
+    queryFn: async () => (await brandApi.get<string[]>("/v1/catalogue/markets")).data,
+    retry: false,
+  });
+  const market = markets.includes(savedMarket) ? savedMarket : "IN";
+  const marketSelector = markets.length > 0 && (
+    <label className="flex items-center gap-3 text-sm font-medium">
+      Country
+      <select
+        className="rounded-lg border bg-white px-3 py-2"
+        value={market}
+        onChange={(event) => {
+          const country = event.target.value;
+          setSavedMarket(country);
+          localStorage.setItem(marketStorageKey, country);
+        }}
+      >
+        {["IN", ...markets].map((country) => (
+          <option key={country} value={country}>{marketNames[country]}</option>
+        ))}
+      </select>
+    </label>
+  );
   const enableBrandSearchUI = false;
   const [searchQuery, setSearchQuery] = useState("");
   const [submittedSearchQuery, setSubmittedSearchQuery] = useState("");
@@ -764,6 +909,44 @@ const handleVoucherSelect = (voucher: TopBrandVoucher) => {
     searchLoading ||
     (activeFiltersCount > 0 && filterLoading);
 
+  const sitEntry = clientId && sitMarkets.length > 0 && (
+    <button type="button" className="rounded-lg border bg-white px-3 py-2 text-sm" onClick={() => setSitCountry(sitMarkets[0])}>
+      Open SIT catalogue
+    </button>
+  );
+
+  if (activeSitCountry || market !== "IN") {
+    return (
+      <div className="min-h-screen bg-[#f3f5f9]">
+        <Header />
+        <main className="mx-auto grid max-w-5xl gap-4 px-4 py-6">
+          {activeSitCountry ? (
+            <>
+              <button type="button" className="justify-self-start underline" onClick={() => setSitCountry(undefined)}>Back to catalogue</button>
+              <label className="flex items-center gap-3 text-sm font-medium">
+                Country
+                <select className="rounded-lg border bg-white px-3 py-2" value={activeSitCountry} onChange={(event) => setSitCountry(event.target.value)}>
+                  {sitMarkets.map((country) => <option key={country} value={country}>{marketNames[country]}</option>)}
+                </select>
+              </label>
+              <h1 className="text-xl font-semibold">{marketNames[activeSitCountry]} SIT vouchers</h1>
+              <MarketBrandList key={`sit-${activeSitCountry}-${clientId}`} country={activeSitCountry} clientId={clientId} sit />
+            </>
+          ) : (
+            <>
+              {marketSelector}
+              {sitEntry}
+              <h1 className="text-xl font-semibold">{marketNames[market]} gift vouchers</h1>
+              <MarketBrandList key={market} country={market} clientId={clientId} />
+            </>
+          )}
+        </main>
+        <Footer />
+        <MobileBottomNav />
+      </div>
+    );
+  }
+
   if (isLoadingState && !displayBrands.length) {
     return <BrandsPageSkeleton />;
   }
@@ -806,6 +989,8 @@ const handleVoucherSelect = (voucher: TopBrandVoucher) => {
       <Header />
 
       <main className="flex-1">
+        {sitEntry && <div className="bg-white px-4 py-2">{sitEntry}</div>}
+        {markets.length > 0 && <div className="bg-white px-4 py-2">{marketSelector}</div>}
         {/* HEADER BAR */}
         <header
           className="flex items-center justify-between px-4 py-3 bg-white border-b border-gray-100"
