@@ -12,6 +12,7 @@ import { useSendEmail } from "@/hooks/useSendEmail";
 import { useToast } from "@/hooks/use-toast";
 import { useResolvedRedemptionWebsite } from "@/hooks/useResolvedRedemptionWebsite";
 import type { VoucherState } from "@/types/order";
+import { brandApi } from "@/lib/valuedesignApi";
 
 interface ScratchCardProps {
   cardNumber: string;
@@ -41,11 +42,13 @@ interface ScratchCardProps {
   // revealed. Drives the "Redeem on website" CTA on the revealed card.
   redemptionWebsite?: string | null;
   brandId?: string | null;
+  regionalCurrency?: "AED" | "SAR" | "OMR";
+  redeemSteps?: string;
 }
 
 export function ScratchCard({
-  cardNumber,
-  cardPin,
+  cardNumber: legacyCardNumber,
+  cardPin: legacyCardPin,
   expiryDate,
   amount,
   brandName,
@@ -63,12 +66,30 @@ export function ScratchCard({
   activationUrl,
   redemptionWebsite,
   brandId,
+  regionalCurrency,
+  redeemSteps,
 }: ScratchCardProps) {
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const [isDrawing, setIsDrawing] = useState(false);
   const [showGate, setShowGate] = useState(false);
   const [voucherState, setVoucherState] = useState<VoucherState>(initialState);
   const [copiedField, setCopiedField] = useState<"number" | "pin" | null>(null);
+  const [credentials, setCredentials] = useState<{ cardNumber?: string; codeOrPin: string | null }>();
+  const cardNumber = regionalCurrency ? credentials?.cardNumber ?? "" : legacyCardNumber;
+  const cardPin = regionalCurrency ? credentials?.codeOrPin ?? "" : legacyCardPin;
+  const currencyLabel = regionalCurrency ? regionalCurrency + " " : "₹";
+  const codeLabel = regionalCurrency === "SAR" ? "Voucher code" : "Card PIN";
+
+  useEffect(() => {
+    setCredentials(undefined);
+    if (!regionalCurrency || voucherState !== "SCRATCHED" || !itemId) return;
+    const controller = new AbortController();
+    void brandApi.post<{ cardNumber?: string; codeOrPin: string | null }>("/v1/gcc/checkout/voucher",
+      { orderItemId, cardId: itemId }, { signal: controller.signal })
+      .then(({ data }) => { if (!controller.signal.aborted) setCredentials(data); })
+      .catch(() => {});
+    return () => controller.abort();
+  }, [regionalCurrency, voucherState, itemId, orderItemId]);
 
   // Only resolve/fetch the redemption link once the voucher is actually
   // revealed, so unrevealed cards cost nothing.
@@ -96,7 +117,7 @@ export function ScratchCard({
 
   const handleShareEmail = (e: React.MouseEvent) => {
     e.stopPropagation();
-    if (isSendingEmail || emailShared) return;
+    if (regionalCurrency || isSendingEmail || emailShared) return;
     sendShareEmail(
       { clientId, orderNumber, templateName: "gift_vouchers" },
       {
@@ -202,7 +223,7 @@ export function ScratchCard({
     const hasActivation = Boolean(activationCode || activationUrl);
     return (
       <Card
-        className={`relative overflow-hidden ring-2 ring-amber-400/60 bg-[#F8F5F4] w-full ${hasActivation ? "h-[260px]" : "h-[200px]"} flex flex-col`}
+        className={`relative overflow-hidden ring-2 ring-amber-400/60 bg-[#F8F5F4] w-full ${regionalCurrency ? "min-h-[200px]" : hasActivation ? "h-[260px]" : "h-[200px]"} flex flex-col`}
         style={{ boxShadow: "4px 4px 6px 0px rgba(0,0,0,0.15)" }}
       >
         <CardContent className="p-3 flex-1 flex flex-col justify-between min-h-0">
@@ -214,8 +235,11 @@ export function ScratchCard({
               {brandName || `Card #${index + 1}`}
             </p>
             <p className="text-[14px] font-bold text-gold-gradient leading-none">
-              ₹{amount}
+              {currencyLabel}{amount}
             </p>
+            {regionalCurrency && redeemSteps && (
+              <p className="whitespace-pre-line text-left text-xs">{redeemSteps}</p>
+            )}
           </div>
 
           <div className="flex flex-col gap-1.5 shrink-0">
@@ -235,7 +259,7 @@ export function ScratchCard({
             </div>
             <div className="w-full bg-[#1A3052] rounded-lg px-2 py-1.5 flex items-center justify-between gap-1">
               <div className="min-w-0 flex-1">
-                <p className="text-[#EBBB64] text-[8px] font-bold leading-tight">PIN</p>
+                <p className="text-[#EBBB64] text-[8px] font-bold leading-tight">{regionalCurrency ? codeLabel : "PIN"}</p>
                 <p className="text-white font-bold text-[10px] tracking-tight">{cardPin}</p>
               </div>
               <button
@@ -415,7 +439,7 @@ export function ScratchCard({
                   </div>
                 </div>
                 <div>
-                  <p className="text-[#EBBB64] font-bold text-xs mb-1">Card PIN</p>
+                  <p className="text-[#EBBB64] font-bold text-xs mb-1">{codeLabel}</p>
                   <div className="bg-[#1A3052] rounded-[20px] px-4 py-2 flex items-center justify-between gap-2">
                     <p className="text-white font-bold text-xs tracking-widest">
                       {cardPin}
@@ -474,7 +498,7 @@ export function ScratchCard({
                 <div className="bg-[#1A3052] rounded-[10px] p-3 h-[calc(100%-20px)] flex flex-col justify-between">
                   <div>
                     <p className="text-white font-bold text-[28px] leading-[42px]">
-                      ₹{amount}
+                      {currencyLabel}{amount}
                     </p>
                   </div>
                   <p className="text-white text-[6px] leading-[9px] font-normal">
@@ -640,7 +664,7 @@ export function ScratchCard({
                   {brandName || `Card #${index + 1}`}
                 </p>
                 <p className="text-[11px] font-bold text-gold-gradient leading-none">
-                  ₹{amount}
+                  {currencyLabel}{amount}
                 </p>
               </div>
             ) : (
@@ -658,7 +682,7 @@ export function ScratchCard({
                 </div>
                 <div className="text-right">
                   <p className="text-xs font-medium text-amber-300/70 mb-0.5">Value</p>
-                  <p className="text-3xl font-bold text-gold-gradient">₹{amount}</p>
+                  <p className="text-3xl font-bold text-gold-gradient">{currencyLabel}{amount}</p>
                 </div>
               </div>
             )}
@@ -695,7 +719,7 @@ export function ScratchCard({
                 <div className="p-3.5 bg-white/5 rounded-lg border border-white/10 shadow-sm backdrop-blur-sm">
                   <div className="flex items-center gap-2 mb-1.5">
                     <Lock className="h-3.5 w-3.5 text-amber-300" />
-                    <p className="text-xs font-semibold text-amber-300/70">Card PIN</p>
+                    <p className="text-xs font-semibold text-amber-300/70">{codeLabel}</p>
                   </div>
                   <p className="font-mono font-bold text-base tracking-widest text-white">
                     {"••••••"}
@@ -788,6 +812,9 @@ export function ScratchCard({
       </Card>
 
       {/* ── Scratch Gate Modal ── */}
+      {regionalCurrency && voucherState === "SCRATCHED" && redeemSteps && (
+        <p className="mt-2 whitespace-pre-line text-sm">{redeemSteps}</p>
+      )}
       <ScratchGate
         open={showGate}
         onClose={() => setShowGate(false)}
@@ -798,6 +825,7 @@ export function ScratchCard({
         brandName={brandName}
         voucherAmount={amount}
         orderItemId={orderItemId}
+        allowGift={!regionalCurrency}
       />
     </>
   );

@@ -24,7 +24,7 @@ export interface NewOrdersResponse {
 
 export const fetchNewOrders = async (
   clientId: string,
-  type: "NORMAL" | "SUPERCOIN"
+  type: "NORMAL" | "SUPERCOIN" | "GCC_QUOTE"
 ): Promise<NewOrdersResponse> => {
   const response = await brandApi.post("/v1/neworders", {
     clientId,

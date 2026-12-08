@@ -7,6 +7,7 @@ import { useSendOtp } from "@/hooks/useSendOtp";
 import { useLoginWithOtp } from "@/hooks/useLoginWithOtp";
 import { useAuthContext } from "@/contexts/AuthContext";
 import { useToast } from "@/hooks/use-toast";
+import { catalogueMarkets, setCatalogueMarket, useCatalogueMarket } from "@/lib/catalogueMarket";
 import {
   savePostLoginRedirect, peekPostLoginRedirect, consumePostLoginRedirect,
   savePrefillMobile, consumePrefillMobile,
@@ -17,6 +18,7 @@ export default function Login() {
   const searchParams = useSearch();
   const isSessionExpired = searchParams.includes("session=expired");
   const [mobile, setMobile] = useState(() => consumePrefillMobile());
+  const market = useCatalogueMarket();
   const [error, setError] = useState("");
   const [mobileError, setMobileError] = useState("");
   const [otp, setOtp] = useState(["", "", "", ""]);
@@ -167,6 +169,14 @@ export default function Login() {
         </div>
       )}
 
+      <label className="mb-2 grid gap-1 text-xs font-medium">
+        Shopping country
+        <select className="h-9 rounded-[10px] border border-[#D9D9D9] bg-white px-2.5"
+          value={market} onChange={event => setCatalogueMarket(event.target.value === "AE" ? "AE" : "IN")}>
+          <option value="IN">{catalogueMarkets.IN.label}</option>
+          <option value="AE">{catalogueMarkets.AE.label}</option>
+        </select>
+      </label>
       {/* Mobile input */}
       <div className="mb-2">
         <div className="flex items-center rounded-[10px] border border-[#D9D9D9] bg-white overflow-hidden">

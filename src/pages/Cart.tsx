@@ -5,6 +5,7 @@ import { useState, useEffect, useRef, useMemo, useCallback } from "react";
 import Header from "@/components/Header";
 import Footer from "@/components/Footer";
 import { useAuthContext } from "@/contexts/AuthContext";
+import { useCatalogueMarket } from "@/lib/catalogueMarket";
 import { useCreateOrder } from "@/hooks/useCreateOrder";
 import { useInitiatePayment } from "@/hooks/useInitiatePayment";
 import { useToast } from "@/hooks/use-toast";
@@ -245,9 +246,12 @@ function walletCapPaise(
 export default function Cart() {
   const search = new URLSearchParams(useSearch());
   const { isAuthenticated, user } = useAuthContext();
-  if (search.get("gcc") === "1" && isAuthenticated && user?.clientId) {
-    return <GccSitCart key={user.clientId} clientId={user.clientId} review={search.get("review") ?? undefined} />;
+  const market = useCatalogueMarket();
+  if ((market === "AE" || search.get("gcc") === "1") && isAuthenticated && user?.clientId) {
+    return <GccSitCart key={`${user.clientId}/${market}`} clientId={user.clientId}
+      country={market === "AE" ? market : undefined} review={search.get("review") ?? undefined} />;
   }
+  if (market === "AE") return <><Header /><main className="p-6"><Link href="/login?redirect=/cart">Sign in to view your UAE cart</Link></main></>;
   return <IndiaCart />;
 }
 

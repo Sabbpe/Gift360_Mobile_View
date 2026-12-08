@@ -5,6 +5,7 @@ import { isAxiosError } from "axios";
 import { saveGccSitDraft } from "@/components/GccSitCart";
 import { brandApi } from "@/lib/valuedesignApi";
 import { useAuthContext } from "@/contexts/AuthContext";
+import { setCatalogueMarket, useCatalogueMarket } from "@/lib/catalogueMarket";
 import Header from "@/components/Header";
 import Footer from "@/components/Footer";
 import { Input } from "@/components/ui/input";
@@ -61,7 +62,6 @@ const marketNames: Record<string, string> = {
   IN: "India", AE: "United Arab Emirates", SA: "Saudi Arabia", OM: "Oman",
   KW: "Kuwait", QA: "Qatar", BH: "Bahrain",
 };
-const marketStorageKey = "gift360.catalogue.market";
 
 function parseDenominations(value: string | null | undefined): string[] {
   if (!value) return [];
@@ -102,21 +102,25 @@ function SitSelection({ brand, productPath, country, clientId }: {
     return <p className="mt-4 text-sm" role="status">Purchase selection is unavailable for this voucher.</p>;
   }
 
-  function saveSelection(buyNow: boolean) {
-    const preview = selection.data;
+  function saveSelection(buyNow: boolean, preview = selection.data) {
     if (!preview || !brand.brand_code) return;
     const key = saveGccSitDraft(clientId, {
       brandId: brand.brand_id, name: brand.brand_name, sku: brand.brand_code, country,
       currency: preview.currency, denomination: preview.denomination, quantity: preview.quantity,
     });
     setSaved(true);
-    if (buyNow) navigate(`/cart?gcc=1&review=${encodeURIComponent(key)}`);
+    if (buyNow) navigate(`/cart?${country === "AE" ? "" : "gcc=1&"}review=${encodeURIComponent(key)}`);
   }
 
   return (
     <form className="mt-5 grid gap-4 border-t border-violet-100 pt-5" onSubmit={(event) => {
       event.preventDefault();
-      if (!selection.isPending) selection.mutate();
+      if (selection.isPending) return;
+      if (country === "AE") {
+        const submitter = (event.nativeEvent as SubmitEvent).submitter;
+        const buyNow = submitter?.getAttribute("value") !== "cart";
+        selection.mutate(undefined, { onSuccess: preview => saveSelection(buyNow, preview) });
+      } else selection.mutate();
     }}>
       <fieldset disabled={selection.isPending} className="grid items-end gap-3 sm:grid-cols-[minmax(0,1fr)_7rem]">
         <label className="grid gap-1.5 text-sm font-medium text-[#30234F]">
@@ -146,10 +150,15 @@ function SitSelection({ brand, productPath, country, clientId }: {
             selection.reset();
           }} />
         </label>
-        <Button type="submit" variant="outline" className="h-11 rounded-xl border-violet-200 bg-white text-[#5636AE] sm:col-span-2">
+        {country === "AE" ? (
+          <div className="grid grid-cols-2 gap-2 sm:col-span-2">
+            <Button type="submit" value="cart" variant="outline">Add to Cart</Button>
+            <Button type="submit" value="buy">Buy Now <ArrowRight /></Button>
+          </div>
+        ) : <Button type="submit" variant="outline" className="h-11 rounded-xl border-violet-200 bg-white text-[#5636AE] sm:col-span-2">
           {selection.isPending && <Loader2 className="animate-spin" />}
           {selection.isPending ? "Checking selection…" : "Check voucher value"}
-        </Button>
+        </Button>}
       </fieldset>
       {selection.isError && (
         <p role="alert" className="rounded-xl bg-red-50 px-3 py-2 text-sm text-red-700">
@@ -159,7 +168,7 @@ function SitSelection({ brand, productPath, country, clientId }: {
             : "Couldn’t check this selection. Try again."}
         </p>
       )}
-      {selection.data && (
+      {selection.data && country !== "AE" && (
         <>
           <div role="status" className="flex flex-wrap items-center justify-between gap-1 rounded-2xl border border-violet-100 bg-[#F7F2FF] px-4 py-3">
             <span className="text-sm text-[#675888]">Total voucher face value</span>
@@ -171,7 +180,7 @@ function SitSelection({ brand, productPath, country, clientId }: {
           </div>
         </>
       )}
-      {saved && <a href="/cart?gcc=1" className="inline-flex items-center gap-2 text-sm font-medium text-[#5636AE] underline-offset-4 hover:underline"><CheckCircle2 className="size-4" /> Saved. Open SIT cart</a>}
+      {saved && <a href={country === "AE" ? "/cart" : "/cart?gcc=1"} className="inline-flex items-center gap-2 text-sm font-medium text-[#5636AE] underline-offset-4 hover:underline"><CheckCircle2 className="size-4" /> Saved. Open cart</a>}
     </form>
   );
 }
@@ -229,6 +238,7 @@ function MarketBrandList({ country, clientId, sit = false }: { country: string; 
 }
 
 function MarketBrandSummary({ brand, sit = false }: { brand: MarketBrand; sit?: boolean }) {
+  const showDiagnostics = sit && brand.country_code !== "AE";
   const providerCurrency = brand.provider_currency_code;
   const currency = providerCurrency ?? brand.currency_code;
   const minPrice = providerCurrency ? brand.provider_min_price : brand.min_price;
@@ -247,15 +257,15 @@ function MarketBrandSummary({ brand, sit = false }: { brand: MarketBrand; sit?: 
         <span className="grid size-11 shrink-0 place-items-center rounded-2xl bg-[#F0E9FF] text-[#6C5CE7]"><Ticket aria-hidden className="size-5" /></span>
         <div className="min-w-0">
           <h2 className="break-words text-lg font-semibold leading-tight text-[#30234F]">{brand.brand_name}</h2>
-          <p className="mt-1 text-xs font-medium text-[#675888]">{sit ? `SIT mapping: ${brand.currency_code}` : currency}</p>
+          <p className="mt-1 text-xs font-medium text-[#675888]">{showDiagnostics ? `SIT mapping: ${brand.currency_code}` : currency}</p>
         </div>
       </div>
-      {providerCurrency && <p className="mt-3 text-sm text-[#675888]">Provider currency: <strong className="text-[#36216B]">{providerCurrency}</strong></p>}
+      {showDiagnostics && providerCurrency && <p className="mt-3 text-sm text-[#675888]">Provider currency: <strong className="text-[#36216B]">{providerCurrency}</strong></p>}
       {providerCurrency && providerCurrency !== brand.currency_code && (
         <p role="status" className="text-amber-900">Provider currency differs from the SIT mapping. Purchase is unavailable.</p>
       )}
       {denominations.length > 0 ? <p className="mt-2 break-words text-sm font-semibold text-[#36216B]">{denominations.join(", ")}</p> : range && <p className="mt-2 font-semibold tabular-nums text-[#36216B]">{range}</p>}
-      {sit && (
+      {showDiagnostics && (
         <dl className="mt-4 grid grid-cols-[minmax(0,1fr)_minmax(0,1fr)] gap-x-3 gap-y-2 rounded-2xl bg-[#F8F5FF] px-3.5 py-3 text-sm text-[#675888] [&_dd]:break-words [&_dd]:font-medium [&_dd]:text-[#30234F]">
           <dt>SKU</dt><dd>{brand.brand_code}</dd>
           {(brand.provider_price_type ?? brand.brand_type) && <><dt>Denomination type</dt><dd>{brand.provider_price_type ?? brand.brand_type}</dd></>}
@@ -315,24 +325,64 @@ function useSearchParams() {
 
 
 export default function Brands() {
-  const { user, isAuthenticated } = useAuthContext();
+  const market = useCatalogueMarket();
+  return market === "AE" ? <UaeCatalogue /> : <IndiaBrands />;
+}
+
+function UaeCatalogue() {
+  const { isAuthenticated, user } = useAuthContext();
   const clientId = isAuthenticated ? user?.clientId : undefined;
-  const [sitCountry, setSitCountry] = useState<string>();
-  const { data: sitMarkets = [] } = useQuery({
+  const markets = useQuery({
     queryKey: ["sit-catalogue-markets", clientId],
     enabled: !!clientId,
     retry: false,
     queryFn: async ({ signal }) => (await brandApi.get<string[]>("/v1/catalogue/sit/markets", { signal })).data,
   });
+
+  return (
+    <div className="min-h-screen bg-[#f3f5f9] pb-20 lg:pb-0">
+      <Header />
+      <main className="mx-auto grid max-w-5xl gap-4 px-4 py-6">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <h1 className="text-xl font-semibold">United Arab Emirates gift vouchers</h1>
+          <Button variant="outline" onClick={() => setCatalogueMarket("IN")}>Switch to India</Button>
+        </div>
+        {!clientId ? <a href="/login?redirect=/brands">Sign in to view UAE vouchers</a>
+          : markets.isPending ? <p role="status">Checking UAE catalogue access…</p>
+          : markets.data?.includes("AE") ? (
+            <>
+              <Button asChild variant="outline" className="justify-self-start"><a href="/cart">UAE cart</a></Button>
+              <MarketBrandList key={clientId} country="AE" clientId={clientId} sit />
+            </>
+          ) : <p role="status">UAE vouchers are unavailable for this account.</p>}
+      </main>
+      <Footer />
+      <MobileBottomNav />
+    </div>
+  );
+}
+
+function IndiaBrands() {
+  const { user, isAuthenticated } = useAuthContext();
+  const clientId = isAuthenticated ? user?.clientId : undefined;
+  const [sitCountry, setSitCountry] = useState<string>();
+  const { data: allSitMarkets = [] } = useQuery({
+    queryKey: ["sit-catalogue-markets", clientId],
+    enabled: !!clientId,
+    retry: false,
+    queryFn: async ({ signal }) => (await brandApi.get<string[]>("/v1/catalogue/sit/markets", { signal })).data,
+  });
+  const sitMarkets = allSitMarkets.filter(country => country !== "AE");
   const activeSitCountry = clientId && sitCountry && sitMarkets.includes(sitCountry) ? sitCountry : undefined;
-  const [savedMarket, setSavedMarket] = useState(() => localStorage.getItem(marketStorageKey) ?? "IN");
+  const [savedMarket, setSavedMarket] = useState("IN");
   const { data: markets = [] } = useQuery({
     queryKey: ["catalogue-markets", clientId],
     queryFn: async () => (await brandApi.get<string[]>("/v1/catalogue/markets")).data,
     retry: false,
   });
-  const market = markets.includes(savedMarket) ? savedMarket : "IN";
-  const marketSelector = markets.length > 0 && (
+  const otherMarkets = markets.filter(country => country !== "AE");
+  const market = otherMarkets.includes(savedMarket) ? savedMarket : "IN";
+  const marketSelector = otherMarkets.length > 0 && (
     <label className="flex items-center gap-3 text-sm font-medium">
       Country
       <select
@@ -341,10 +391,9 @@ export default function Brands() {
         onChange={(event) => {
           const country = event.target.value;
           setSavedMarket(country);
-          localStorage.setItem(marketStorageKey, country);
         }}
       >
-        {["IN", ...markets].map((country) => (
+        {["IN", ...otherMarkets].map((country) => (
           <option key={country} value={country}>{marketNames[country]}</option>
         ))}
       </select>
