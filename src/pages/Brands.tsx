@@ -42,8 +42,13 @@ interface FilterState {
 
 interface MarketBrand {
   brand_id: string;
+  country_code?: string;
   brand_code?: string;
   brand_name: string;
+  images?: string | null;
+  description?: string | null;
+  terms?: string | null;
+  category?: string | null;
   currency_code: string;
   denomination_list: string | null;
   min_price: number | null;
@@ -91,7 +96,10 @@ function SitSelection({ brand, productPath, country, clientId }: {
   });
   const type = brand.provider_price_type?.toUpperCase();
   const fixed = type === "FIXED" || type === "SLAB";
-  const range = type === "RANGE" || type === "VARIABLE";
+  const minimum = Number(brand.provider_min_price);
+  const maximum = Number(brand.provider_max_price);
+  const range = (type === "RANGE" || type === "VARIABLE")
+    && Number.isFinite(minimum) && Number.isFinite(maximum) && minimum > 0 && maximum >= minimum;
   const denominations = parseDenominations(brand.provider_denomination_list);
   const stock = Number(brand.stock_available);
   const available = brand.brand_code?.toUpperCase() !== "DISABLEDSTS"
@@ -135,7 +143,8 @@ function SitSelection({ brand, productPath, country, clientId }: {
               {denominations.map((value, index) => <option key={`${value}-${index}`} value={value}>{value}</option>)}
             </select>
           ) : (
-            <Input required className="h-11 rounded-xl border-violet-100 bg-[#FBF9FF]" inputMode="decimal" pattern="[0-9]+([.][0-9]+)?" value={amount} onChange={(event) => {
+            <Input required className="h-11 rounded-xl border-violet-100 bg-[#FBF9FF]" inputMode="decimal"
+              type="number" min={minimum} max={maximum} step="any" value={amount} onChange={(event) => {
               setAmount(event.target.value);
               setSaved(false);
               selection.reset();
@@ -187,6 +196,8 @@ function SitSelection({ brand, productPath, country, clientId }: {
 
 function MarketBrandList({ country, clientId, sit = false }: { country: string; clientId?: string; sit?: boolean }) {
   const [selectedBrandId, setSelectedBrandId] = useState<string>();
+  const [search, setSearch] = useState("");
+  const [category, setCategory] = useState("");
   const sitPath = `/v1/catalogue/sit/${country}/brands`;
   const brands = useQuery({
     queryKey: ["market-brands", country, clientId, sit],
@@ -219,25 +230,47 @@ function MarketBrandList({ country, clientId, sit = false }: { country: string; 
             <MarketBrandSummary brand={details.data} sit />
             {clientId && <SitSelection key={selectedBrandId} brand={details.data} country={country} clientId={clientId}
               productPath={`${sitPath}/${encodeURIComponent(selectedBrandId)}`} />}
+            {details.data.description && <p className="mt-4 whitespace-pre-line text-sm">{details.data.description}</p>}
+            {details.data.terms && <details className="mt-4 text-sm">
+              <summary className="cursor-pointer font-medium">Terms and voucher instructions</summary>
+              <p className="mt-2 whitespace-pre-line">{details.data.terms}</p>
+            </details>}
           </>
         )}
       </section>
     );
   }
 
+  const categories = [...new Set(brands.data.flatMap(brand => brand.category ? [brand.category] : []))].sort();
+  const results = brands.data.filter(brand => (!category || brand.category === category)
+    && brand.brand_name.toLowerCase().includes(search.trim().toLowerCase()));
   return (
-    <ul className="grid gap-4 sm:grid-cols-2">
-      {brands.data.map((brand) => (
-        <li key={brand.brand_id} className="rounded-3xl border border-violet-100 bg-white p-4 shadow-[0_8px_24px_rgba(108,92,231,0.10)] sm:p-5">
-          <MarketBrandSummary brand={brand} sit={sit} />
-          {sit && <Button type="button" variant="outline" className="mt-4 w-full justify-between rounded-xl border-violet-200 bg-white text-[#5636AE]" onClick={() => setSelectedBrandId(brand.brand_id)}>View details <ArrowRight /></Button>}
-        </li>
-      ))}
-    </ul>
+    <>
+      {country === "AE" && <div className="flex flex-wrap gap-3">
+        <Input className="flex-1" aria-label="Search UAE vouchers" placeholder="Search vouchers"
+          value={search} onChange={event => setSearch(event.target.value)} />
+        {categories.length > 0 && <select className="rounded-xl border bg-white px-3 text-sm"
+          aria-label="Voucher category" value={category} onChange={event => setCategory(event.target.value)}>
+          <option value="">All categories</option>
+          {categories.map(value => <option key={value}>{value}</option>)}
+        </select>}
+      </div>}
+      {results.length === 0 && <p role="status">No matching vouchers.</p>}
+      <ul className="grid gap-4 sm:grid-cols-2">
+        {results.map((brand) => (
+          <li key={brand.brand_id} className="rounded-3xl border border-violet-100 bg-white p-4 shadow-[0_8px_24px_rgba(108,92,231,0.10)] sm:p-5">
+            <MarketBrandSummary brand={brand} sit={sit} />
+            {sit && <Button type="button" variant="outline" className="mt-4 w-full justify-between rounded-xl border-violet-200 bg-white text-[#5636AE]" onClick={() => setSelectedBrandId(brand.brand_id)}>View details <ArrowRight /></Button>}
+          </li>
+        ))}
+      </ul>
+    </>
   );
 }
 
 function MarketBrandSummary({ brand, sit = false }: { brand: MarketBrand; sit?: boolean }) {
+  const [failedImage, setFailedImage] = useState<string>();
+  const image = brand.images?.trim();
   const showDiagnostics = sit && brand.country_code !== "AE";
   const providerCurrency = brand.provider_currency_code;
   const currency = providerCurrency ?? brand.currency_code;
@@ -254,7 +287,9 @@ function MarketBrandSummary({ brand, sit = false }: { brand: MarketBrand; sit?: 
   return (
     <>
       <div className="flex min-w-0 items-center gap-3">
-        <span className="grid size-11 shrink-0 place-items-center rounded-2xl bg-[#F0E9FF] text-[#6C5CE7]"><Ticket aria-hidden className="size-5" /></span>
+        {image && /^https:\/\//i.test(image) && failedImage !== image
+          ? <img src={image} alt="" className="size-11 shrink-0 rounded-xl object-contain" onError={() => setFailedImage(image)} />
+          : <span className="grid size-11 shrink-0 place-items-center rounded-2xl bg-[#F0E9FF] text-[#6C5CE7]"><Ticket aria-hidden className="size-5" /></span>}
         <div className="min-w-0">
           <h2 className="break-words text-lg font-semibold leading-tight text-[#30234F]">{brand.brand_name}</h2>
           <p className="mt-1 text-xs font-medium text-[#675888]">{showDiagnostics ? `SIT mapping: ${brand.currency_code}` : currency}</p>
