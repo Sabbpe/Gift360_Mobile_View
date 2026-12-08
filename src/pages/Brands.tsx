@@ -1,6 +1,8 @@
 import PageBackdrop from "@/components/PageBackdrop";
 import { useState, useMemo, useEffect, useRef } from "react";
-import { useQuery } from "@tanstack/react-query";
+import { useMutation, useQuery } from "@tanstack/react-query";
+import { isAxiosError } from "axios";
+import { saveGccSitDraft } from "@/components/GccSitCart";
 import { brandApi } from "@/lib/valuedesignApi";
 import { useAuthContext } from "@/contexts/AuthContext";
 import Header from "@/components/Header";
@@ -60,6 +62,115 @@ const marketNames: Record<string, string> = {
 };
 const marketStorageKey = "gift360.catalogue.market";
 
+function parseDenominations(value: string | null | undefined): string[] {
+  if (!value) return [];
+  let items: unknown;
+  try {
+    items = JSON.parse(value);
+  } catch {
+    items = value.split(",");
+  }
+  return (Array.isArray(items) ? items : [items])
+    .filter((item) => typeof item === "number" || typeof item === "string")
+    .map((item) => String(item).trim())
+    .filter((item) => /^\d+(\.\d+)?$/.test(item));
+}
+
+function SitSelection({ brand, productPath, country, clientId }: {
+  brand: MarketBrand; productPath: string; country: string; clientId: string;
+}) {
+  const [, navigate] = useLocation();
+  const [amount, setAmount] = useState("");
+  const [quantity, setQuantity] = useState("1");
+  const [saved, setSaved] = useState(false);
+  const selection = useMutation({
+    mutationFn: async () => (await brandApi.post<{ currency: string; faceValueTotal: string; denomination: string; quantity: number }>(
+      `${productPath}/selection-preview`, { denomination: amount, quantity: Number(quantity) },
+    )).data,
+  });
+  const type = brand.provider_price_type?.toUpperCase();
+  const fixed = type === "FIXED" || type === "SLAB";
+  const range = type === "RANGE" || type === "VARIABLE";
+  const denominations = parseDenominations(brand.provider_denomination_list);
+  const stock = Number(brand.stock_available);
+  const available = brand.brand_code?.toUpperCase() !== "DISABLEDSTS"
+    && brand.availability?.toLowerCase() === "online" && Number.isInteger(stock) && stock > 0
+    && brand.provider_currency_code === brand.currency_code;
+
+  if (!available || (!range && (!fixed || !denominations.length))) {
+    return <p className="mt-4 text-sm" role="status">Purchase selection is unavailable for this voucher.</p>;
+  }
+
+  function saveSelection(buyNow: boolean) {
+    const preview = selection.data;
+    if (!preview || !brand.brand_code) return;
+    const key = saveGccSitDraft(clientId, {
+      brandId: brand.brand_id, name: brand.brand_name, sku: brand.brand_code, country,
+      currency: preview.currency, denomination: preview.denomination, quantity: preview.quantity,
+    });
+    setSaved(true);
+    if (buyNow) navigate(`/cart?gcc=1&review=${encodeURIComponent(key)}`);
+  }
+
+  return (
+    <form className="mt-4 grid gap-3 border-t pt-4" onSubmit={(event) => {
+      event.preventDefault();
+      if (!selection.isPending) selection.mutate();
+    }}>
+      <fieldset disabled={selection.isPending} className="grid gap-3">
+        <label className="grid gap-1 text-sm">
+          Denomination ({brand.currency_code})
+          {fixed ? (
+            <select required className="rounded-lg border px-3 py-2" value={amount} onChange={(event) => {
+              setAmount(event.target.value);
+              setSaved(false);
+              selection.reset();
+            }}>
+              <option value="">Choose a denomination</option>
+              {denominations.map((value, index) => <option key={`${value}-${index}`} value={value}>{value}</option>)}
+            </select>
+          ) : (
+            <Input required inputMode="decimal" pattern="[0-9]+([.][0-9]+)?" value={amount} onChange={(event) => {
+              setAmount(event.target.value);
+              setSaved(false);
+              selection.reset();
+            }} />
+          )}
+        </label>
+        <label className="grid gap-1 text-sm">
+          Quantity
+          <Input required type="number" min={1} max={stock} step={1} value={quantity} onChange={(event) => {
+            setQuantity(event.target.value);
+            setSaved(false);
+            selection.reset();
+          }} />
+        </label>
+        <button type="submit" className="rounded-lg border px-3 py-2 text-sm font-medium">
+          {selection.isPending ? "Checking selection…" : "Check voucher value"}
+        </button>
+      </fieldset>
+      {selection.isError && (
+        <p role="alert" className="text-sm text-red-700">
+          {isAxiosError<{ message?: string }>(selection.error)
+            && [409, 422, 503].includes(selection.error.response?.status ?? 0)
+            ? selection.error.response?.data?.message ?? "Couldn’t check this selection."
+            : "Couldn’t check this selection. Try again."}
+        </p>
+      )}
+      {selection.data && (
+        <>
+          <p role="status">Total voucher face value: {selection.data.currency} {selection.data.faceValueTotal}</p>
+          <div className="flex flex-wrap gap-2">
+            <button type="button" className="rounded border px-3 py-2" onClick={() => saveSelection(false)}>Add to Cart</button>
+            <button type="button" className="rounded border px-3 py-2" onClick={() => saveSelection(true)}>Buy Now</button>
+          </div>
+        </>
+      )}
+      {saved && <a href="/cart?gcc=1" className="underline">Saved. Open SIT cart</a>}
+    </form>
+  );
+}
+
 function MarketBrandList({ country, clientId, sit = false }: { country: string; clientId?: string; sit?: boolean }) {
   const [selectedBrandId, setSelectedBrandId] = useState<string>();
   const sitPath = `/v1/catalogue/sit/${country}/brands`;
@@ -89,7 +200,13 @@ function MarketBrandList({ country, clientId, sit = false }: { country: string; 
         <button type="button" className="mb-3 underline" onClick={() => setSelectedBrandId(undefined)}>Back to vouchers</button>
         {details.isPending && <p role="status">Loading voucher details…</p>}
         {details.isError && <p role="alert">Couldn’t load voucher details. <button type="button" className="underline" onClick={() => details.refetch()}>Try again</button></p>}
-        {details.data && <MarketBrandSummary brand={details.data} sit />}
+        {details.data && (
+          <>
+            <MarketBrandSummary brand={details.data} sit />
+            {clientId && <SitSelection key={selectedBrandId} brand={details.data} country={country} clientId={clientId}
+              productPath={`${sitPath}/${encodeURIComponent(selectedBrandId)}`} />}
+          </>
+        )}
       </section>
     );
   }
@@ -118,11 +235,7 @@ function MarketBrandSummary({ brand, sit = false }: { brand: MarketBrand; sit?: 
   const range = minPrice == null || maxPrice == null || !Number.isFinite(Number(minPrice)) || !Number.isFinite(Number(maxPrice))
     ? null
     : [money.format(Number(minPrice)), money.format(Number(maxPrice))].join(" – ");
-  const denominations = (denominationList ?? "")
-    .replace(/^\[|\]$/g, "")
-    .split(",")
-    .filter((value) => /^\s*\d+(\.\d+)?\s*$/.test(value))
-    .map((value) => money.format(Number(value)));
+  const denominations = parseDenominations(denominationList).map((value) => money.format(Number(value)));
   return (
     <>
       <h2 className="font-semibold">{brand.brand_name}</h2>

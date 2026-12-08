@@ -1,5 +1,6 @@
 // pages/CartPage.tsx - Complete responsive implementation
-import { Link, useLocation } from "wouter";
+import { Link, useLocation, useSearch } from "wouter";
+import GccSitCart from "@/components/GccSitCart";
 import { useState, useEffect, useRef, useMemo, useCallback } from "react";
 import Header from "@/components/Header";
 import Footer from "@/components/Footer";
@@ -242,6 +243,15 @@ function walletCapPaise(
 }
 
 export default function Cart() {
+  const search = new URLSearchParams(useSearch());
+  const { isAuthenticated, user } = useAuthContext();
+  if (search.get("gcc") === "1" && isAuthenticated && user?.clientId) {
+    return <GccSitCart key={user.clientId} clientId={user.clientId} review={search.get("review") ?? undefined} />;
+  }
+  return <IndiaCart />;
+}
+
+function IndiaCart() {
   const { user, isAuthenticated } = useAuthContext();
   const guestCartCount = !isAuthenticated ? getGuestCartCount() : 0;
 
