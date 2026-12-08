@@ -1,5 +1,5 @@
-import { useState, type FormEvent } from "react";
-import { useMutation, useQuery } from "@tanstack/react-query";
+import { useState } from "react";
+import { useQuery } from "@tanstack/react-query";
 import { isAxiosError } from "axios";
 import { Link } from "wouter";
 import Header from "@/components/Header";
@@ -40,71 +40,58 @@ export function saveGccSitDraft(clientId: string, draft: Draft) {
   return draftKey(draft);
 }
 
-type Contact = {
-  firstname: string; lastname: string; email: string; telephone: string; line1: string;
-  line2: string; city: string; region: string; country: string; postcode: string;
+type ValidationResult = {
+  currency: string;
+  faceValueTotal: string;
+  payableQuote?: { amount: string; currency: "INR" } | null;
 };
 
-const contactFields: { key: keyof Contact; label: string; max: number }[] = [
-  { key: "firstname", label: "First name", max: 80 }, { key: "lastname", label: "Last name", max: 80 },
-  { key: "email", label: "Email", max: 254 }, { key: "telephone", label: "Phone", max: 16 },
-  { key: "line1", label: "Address", max: 150 }, { key: "line2", label: "Address line 2 (optional)", max: 150 },
-  { key: "city", label: "City", max: 80 }, { key: "region", label: "Region", max: 80 },
-  { key: "country", label: "Billing country code", max: 2 }, { key: "postcode", label: "Postal code", max: 20 },
-];
-
-function SitReview({ item }: { item: Draft }) {
-  const validation = useMutation({
-    mutationFn: async (contact: Contact) => (await brandApi.post<{ currency: string; faceValueTotal: string }>(
-      `/v1/catalogue/sit/${encodeURIComponent(item.country)}/brands/${encodeURIComponent(item.brandId)}/validate`,
-      { denomination: item.denomination, quantity: item.quantity, contact },
-    )).data,
+function SitReview({ item, clientId }: { item: Draft; clientId: string }) {
+  const validation = useQuery({
+    queryKey: ["gcc-review", clientId, draftKey(item), item.quantity],
+    queryFn: async ({ signal }) => {
+      const response = await brandApi.post<ValidationResult>(
+        `/v1/catalogue/sit/${encodeURIComponent(item.country)}/brands/${encodeURIComponent(item.brandId)}/validate`,
+        { denomination: item.denomination, quantity: item.quantity },
+        { signal },
+      );
+      if (response.status !== 200 || response.data.currency !== item.currency
+        || typeof response.data.faceValueTotal !== "string") {
+        throw new Error("Unexpected provider validation response");
+      }
+      return response.data;
+    },
+    retry: false,
+    gcTime: 0,
+    refetchOnWindowFocus: false,
+    refetchOnReconnect: false,
   });
 
-  function submit(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault();
-    if (validation.isPending) return;
-    const fields = new FormData(event.currentTarget);
-    const contact = Object.fromEntries(contactFields.map(({ key }) => [key, String(fields.get(key) ?? "").trim()])) as Contact;
-    contact.country = contact.country.toUpperCase();
-    validation.mutate(contact);
-  }
-
   return (
-    <form onSubmit={submit} onChange={() => validation.reset()} className="cart-surface grid gap-4 rounded-3xl border border-violet-100 p-4 shadow-[0_12px_32px_rgba(108,92,231,0.12)] sm:p-6">
-      <div className="flex items-start gap-3">
-        <span className="grid size-10 shrink-0 place-items-center rounded-xl bg-[#F0E9FF] text-[#6C5CE7]"><ShieldCheck aria-hidden className="size-5" /></span>
-        <div className="min-w-0">
-          <h2 className="break-words text-lg font-semibold leading-tight text-[#30234F]">Review {item.name}</h2>
-          <p className="mt-1 text-sm text-[#675888]">Use the same contact for billing and delivery.</p>
-        </div>
-      </div>
-      <fieldset disabled={validation.isPending} className="grid gap-3 sm:grid-cols-2">
-        {contactFields.map(({ key, label, max }) => (
-          <label key={key} className="grid gap-1.5 text-sm font-medium text-[#30234F]">
-            {label}
-            <Input name={key} required={key !== "line2"} maxLength={max}
-              type={key === "email" ? "email" : key === "telephone" ? "tel" : "text"} className="h-11 rounded-xl border-violet-100 bg-[#FBF9FF]" />
-          </label>
-        ))}
-        <Button type="submit" className="cart-gradient-fill mt-1 h-11 rounded-xl border-0 font-semibold shadow-md shadow-violet-200 sm:col-span-2">
-          {validation.isPending && <Loader2 className="animate-spin" />}
-          {validation.isPending ? "Validating…" : "Validate with Pine Labs"}
-        </Button>
-      </fieldset>
-      {validation.data && (
-        <div role="status" className="flex items-start gap-2 rounded-2xl border border-emerald-100 bg-emerald-50 p-3 text-sm text-emerald-900">
-          <CheckCircle2 aria-hidden className="mt-0.5 size-4 shrink-0" />
-          <p>Pine Labs validated the selection. <strong>Voucher face value: {validation.data.currency} {validation.data.faceValueTotal}.</strong></p>
+    <section className="cart-surface grid gap-4 rounded-3xl border border-violet-100 p-4 shadow-[0_12px_32px_rgba(108,92,231,0.12)] sm:p-6">
+      <div className="flex items-start gap-3"><span className="grid size-10 shrink-0 place-items-center rounded-xl bg-[#F0E9FF] text-[#6C5CE7]"><ShieldCheck aria-hidden className="size-5" /></span><h2 className="break-words text-lg font-semibold leading-tight text-[#30234F]">Review {item.name}</h2></div>
+      {validation.isPending && <p role="status" className="flex items-center gap-2 text-sm text-[#675888]"><Loader2 aria-hidden className="size-4 animate-spin" /> Checking voucher availability…</p>}
+      {validation.isSuccess && (
+        <div role="status" className="grid gap-1 rounded-2xl border border-emerald-100 bg-emerald-50 p-3 text-sm text-emerald-900">
+          <p className="flex items-center gap-2"><CheckCircle2 aria-hidden className="size-4 shrink-0" /> Pine Labs validated the selection.</p>
+          <dl className="grid grid-cols-2 gap-1">
+            <dt>Voucher face value</dt>
+            <dd>{validation.data.currency} {validation.data.faceValueTotal}</dd>
+            <dt>Customer payable</dt>
+            <dd>{validation.data.payableQuote
+              ? `${validation.data.payableQuote.currency} ${validation.data.payableQuote.amount}`
+              : "Quote unavailable"}</dd>
+          </dl>
+          <p>Payment is unavailable for this market.</p>
         </div>
       )}
       {validation.isError && <p role="alert" className="rounded-xl bg-red-50 px-3 py-2 text-sm text-red-700">{
-        isAxiosError<{ message?: string }>(validation.error) && validation.error.response?.status === 422
-          ? validation.error.response.data?.message ?? "Pine Labs rejected this selection."
-          : "SIT validation is unavailable. Payment remains disabled."
+        isAxiosError<{ message?: string }>(validation.error)
+          && [422, 503].includes(validation.error.response?.status ?? 0)
+          ? validation.error.response?.data?.message ?? "Voucher validation is unavailable."
+          : "Voucher validation is unavailable."
       }</p>}
-      <p className="text-center text-xs text-[#675888]">Payment and order submission are disabled.</p>
-    </form>
+    </section>
   );
 }
 
@@ -173,7 +160,7 @@ export default function GccSitCart({ clientId, review }: { clientId: string; rev
           );
         })}
         {eligible.length > 1 && <p className="text-sm text-[#675888]">Review each voucher separately by currency and market.</p>}
-        {draft && <SitReview key={`${selected}/${draft.quantity}`} item={draft} />}
+        {draft && <SitReview key={`${selected}/${draft.quantity}`} item={draft} clientId={clientId} />}
       </main>
       <Footer />
       <MobileBottomNav />
