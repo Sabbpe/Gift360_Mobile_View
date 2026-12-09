@@ -82,6 +82,8 @@ export function ScratchCard({
   const [voucherState, setVoucherState] = useState<VoucherState>(initialState);
   const [copiedField, setCopiedField] = useState<"number" | "pin" | null>(null);
   const [credentials, setCredentials] = useState<RegionalCredentials>();
+  const [balance, setBalance] = useState<{ cardId?: string; amount?: string; loading?: boolean; unavailable?: boolean }>();
+  const balanceLoading = balance?.cardId === itemId && balance?.loading;
   const cardNumber = regionalCurrency ? credentials?.cardNumber ?? "" : legacyCardNumber;
   const cardPin = regionalCurrency ? credentials?.codeOrPin ?? "" : legacyCardPin;
   const activationCode = regionalCurrency ? credentials?.activationCode : legacyActivationCode;
@@ -99,6 +101,20 @@ export function ScratchCard({
       .catch(() => {});
     return () => controller.abort();
   }, [regionalCurrency, voucherState, itemId, orderItemId]);
+
+  async function checkBalance(event: React.MouseEvent) {
+    event.stopPropagation();
+    if (!itemId || balanceLoading) return;
+    setBalance({ cardId: itemId, loading: true });
+    try {
+      const { data } = await brandApi.post<{ balance: number; currency: string }>("/v1/gcc/checkout/voucher/balance",
+        { orderItemId, cardId: itemId });
+      setBalance({ cardId: itemId, amount: new Intl.NumberFormat("en", { style: "currency", currency: data.currency,
+        currencyDisplay: "code" }).format(data.balance) });
+    } catch {
+      setBalance({ cardId: itemId, unavailable: true });
+    }
+  }
 
   // Only resolve/fetch the redemption link once the voucher is actually
   // revealed, so unrevealed cards cost nothing.
@@ -227,6 +243,18 @@ export function ScratchCard({
     openGate();
   };
 
+  const balanceControl = regionalCurrency === "AED" && credentials?.cardNumber && itemId && (
+    <div className="relative z-10">
+      <button type="button" onClick={checkBalance} disabled={balanceLoading}
+        className="rounded-full bg-[#1A3052] px-3 py-1.5 text-xs font-semibold text-white disabled:opacity-60">
+        {balanceLoading ? "Checking balance…" : "Check balance"}
+      </button>
+      {balance?.cardId === itemId && <p role="status" className="mt-1 text-xs">
+        {balance.amount ? `Remaining balance: ${balance.amount}` : balance.unavailable ? "Balance unavailable." : ""}
+      </p>}
+    </div>
+  );
+
   // ── SCRATCHED layout, compact (matches the compact card grid on Orders) ──
   if (voucherState === "SCRATCHED" && compact) {
     const hasActivation = Boolean(activationCode || activationUrl);
@@ -307,6 +335,7 @@ export function ScratchCard({
             ) : null}
           </div>
 
+          {balanceControl}
           <div className="flex items-center justify-between gap-1.5 shrink-0">
             <p className="text-[10px] font-medium text-[#8A8A8A] truncate min-w-0 flex-1">Exp {expiryDate}</p>
             <button
@@ -546,6 +575,7 @@ export function ScratchCard({
             </div>
 
             {/* ── Share revealed voucher via email (existing /mail/send backend) ── */}
+            {balanceControl && <div className="relative z-10 mx-6 mt-5">{balanceControl}</div>}
             <div className="relative z-10 mx-6 mt-5">
               <button
                 type="button"
