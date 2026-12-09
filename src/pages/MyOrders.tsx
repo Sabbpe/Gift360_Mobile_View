@@ -1,5 +1,6 @@
+import { gccIssuanceState } from "@/lib/gccOrderState";
 import PageBackdrop from "@/components/PageBackdrop";
-import { useState, useEffect, useCallback, useMemo } from "react";
+import { useState, useEffect, useCallback, useRef, useMemo } from "react";
 import { Link, useLocation } from "wouter";
 import Header from "@/components/Header";
 import Footer from "@/components/Footer";
@@ -54,8 +55,13 @@ function OrderRow({
     ? format(new Date(order.created_at), "dd MMM yyyy, hh:mma")
     : "";
 
+  const issuance = gccIssuanceState(order);
   const badge =
-    status === "PENDING"
+    issuance === "REFUND_REQUIRED"
+      ? { label: "Voucher Issuance Failed", bg: "#fef2f2", color: "#b91c1c", border: "#fecaca" }
+      : issuance === "REVIEW_REQUIRED" || issuance === "GCC_PROCESSING"
+        ? { label: issuance === "REVIEW_REQUIRED" ? "Under Review" : "Voucher Processing", bg: "#fff7ed", color: "#c2410c", border: "#fdba74" }
+        : status === "PENDING"
       ? { label: "Pending", bg: "#fff7ed", color: "#c2410c", border: "#fdba74" }
       : status === "FAILED"
         ? { label: "Failed", bg: "#fef2f2", color: "#b91c1c", border: "#fecaca" }
@@ -96,6 +102,7 @@ function OrderRow({
             </p>
           )}
         </div>
+        {issuance === "REFUND_REQUIRED" && <p className="text-[11px] text-muted-foreground">Refund under review</p>}
         {order?.order_number && (
           <p className="font-mono text-[11px] leading-4 mt-0.5 truncate" style={{ color: "#888888" }}>
             Order #{order.order_number}
@@ -152,29 +159,48 @@ type OrdersTab = "vouchers" | "voucher-pending" | "payment-pending";
 
 export default function MyOrders() {
   const { user, isAuthenticated } = useAuthContext();
+  return <MyOrdersContent key={isAuthenticated ? user?.clientId : "signed-out"} />;
+}
+
+function MyOrdersContent() {
+  const { user, isAuthenticated } = useAuthContext();
   const [, setLocation] = useLocation();
   const [tab, setTab] = useState<OrdersTab>("vouchers");
   const [orders, setOrders] = useState<any[]>([]);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState(false);
 
-  const fetchOrders = useCallback(async () => {
+  const requestState = useRef({ active: false, inFlight: false });
+  useEffect(() => {
+    const state = requestState.current;
+    state.active = true;
+    return () => { state.active = false; };
+  }, []);
+
+  const fetchOrders = useCallback(async (silent?: unknown) => {
+    const quiet = silent === true;
     if (!user?.clientId) { setOrders([]); return; }
-    setLoading(true);
-    setError(false);
+    const state = requestState.current;
+    if (state.inFlight) return;
+    state.inFlight = true;
+    if (!quiet) { setLoading(true); setError(false); }
     try {
-      const [cashRes, scRes] = await Promise.all([
+      const [cashRes, scRes, gccRes] = await Promise.all([
         brandApi.post("/v1/neworders", { clientId: user.clientId, timeline: 12, type: "NORMAL" }),
         brandApi.post("/v1/neworders", { clientId: user.clientId, timeline: 12, type: "SUPERCOIN" }),
+        brandApi.post("/v1/neworders", { clientId: user.clientId, timeline: 12, type: "GCC_QUOTE" }).catch(() => null),
       ]);
+      if (!state.active) return;
       const sortFn = (a: any, b: any) =>
         new Date(b.created_at).getTime() - new Date(a.created_at).getTime();
       const cash = Array.isArray(cashRes?.data?.orders) ? cashRes.data.orders : [];
       const sc = Array.isArray(scRes?.data?.orders) ? scRes.data.orders : [];
       // Tag each list with its payment type — payment_method can be missing
       // on older orders, and the type param on /v1/neworders filters by it.
+      const gcc = Array.isArray(gccRes?.data?.orders) ? gccRes.data.orders : [];
       const seen = new Set<string>();
       const merged = [
+          ...gcc.map((o: any) => ({ ...o, __fetchType: "GCC_QUOTE" })),
           ...cash.map((o: any) => ({ ...o, __fetchType: "NORMAL" })),
           ...sc.map((o: any) => ({ ...o, __fetchType: "SUPERCOIN" })),
         ]
@@ -187,10 +213,10 @@ export default function MyOrders() {
         .sort(sortFn);
       setOrders(merged);
     } catch {
-      setError(true);
-      setOrders([]);
+      if (state.active && !quiet) { setError(true); setOrders([]); }
     } finally {
-      setLoading(false);
+      state.inFlight = false;
+      if (state.active && !quiet) setLoading(false);
     }
   }, [user?.clientId]);
 
@@ -205,6 +231,13 @@ export default function MyOrders() {
     return () => window.removeEventListener("focus", onFocus);
   }, [isAuthenticated, fetchOrders]);
 
+  const hasPendingGcc = orders.some(order => gccIssuanceState(order) === "GCC_PROCESSING");
+  useEffect(() => {
+    if (!isAuthenticated || !hasPendingGcc) return;
+    const timer = window.setInterval(() => fetchOrders(true), 30_000);
+    return () => window.clearInterval(timer);
+  }, [isAuthenticated, hasPendingGcc, fetchOrders]);
+
   const successOrders = useMemo(
     () => orders.filter(o => getOrderStatus(o) === "PAID" && hasIssuedVoucher(o)),
     [orders]
@@ -213,13 +246,15 @@ export default function MyOrders() {
     () =>
       orders.filter(
         o =>
-          (getOrderStatus(o) === "PAID" && !hasIssuedVoucher(o)) ||
+          (getOrderStatus(o) === "PAID" && !gccIssuanceState(o) && !hasIssuedVoucher(o)) ||
+          gccIssuanceState(o) === "REFUND_REQUIRED" ||
           getOrderStatus(o) === "FAILED"
       ),
     [orders]
   );
   const paymentPendingOrders = useMemo(
-    () => orders.filter(o => getOrderStatus(o) === "PENDING"),
+    () => orders.filter(o => getOrderStatus(o) === "PENDING"
+      || ["GCC_PROCESSING", "REVIEW_REQUIRED"].includes(gccIssuanceState(o) || "")),
     [orders]
   );
 
@@ -336,7 +371,7 @@ export default function MyOrders() {
 
           {!loading && !error && (
             <>
-              {tab === "payment-pending" && paymentPendingOrders.length > 0 && (
+              {tab === "payment-pending" && paymentPendingOrders.some(order => getOrderStatus(order) === "PENDING") && (
                 <div className="mb-4 p-3 rounded-2xl bg-amber-50 border border-amber-200 text-[12px] font-medium text-amber-800">
                   These orders are awaiting payment. Tap{" "}
                   <span className="font-bold">Pay Now</span> to review this order and complete payment.
