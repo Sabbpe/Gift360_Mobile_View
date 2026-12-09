@@ -1,5 +1,6 @@
+import { gccIssuanceState } from "@/lib/gccOrderState";
 import PageBackdrop from "@/components/PageBackdrop";
-import { useState, useEffect, useCallback } from "react";
+import { useState, useEffect, useCallback, useRef } from "react";
 import { Link, useLocation } from "wouter";
 import Header from "@/components/Header";
 import Footer from "@/components/Footer";
@@ -419,6 +420,7 @@ function VoucherCard({ order, expanded, onToggle, onRedeemed, clientId }: {
   const item = order.items?.[0];
   const meta = item?.meta || {};
   const issueMessage = itemFailureMessage(item);
+  const issuance = gccIssuanceState(order);
   const brandName = meta.brand_name || `Order #${(order.order_number || "").slice(-8)}`;
   const imageUrl = getImageUrl(meta);
   const redeemSteps = meta.redeem_steps || meta.RedeemSteps || meta.how_to_redeem || null;
@@ -456,7 +458,11 @@ function VoucherCard({ order, expanded, onToggle, onRedeemed, clientId }: {
               onError={e => { (e.target as HTMLImageElement).src = FALLBACK; }} />
           </div>
           <p className="font-semibold text-[12px] leading-4 text-black truncate w-full">{brandName}</p>
-          <p className="font-normal text-[11px] text-black mt-0.5">₹{paidAmount.toFixed(0)}</p>
+          <p className="font-normal text-[11px] text-black mt-0.5">
+            {vouchers[0]?.regionalCurrency ? `${vouchers[0].regionalCurrency} ${paidAmount.toFixed(2)}` : `₹${paidAmount.toFixed(0)}`}
+          </p>
+          {issuance === "GCC_PROCESSING" && <p className="text-[11px] text-amber-700">Processing</p>}
+          {issuance === "REVIEW_REQUIRED" && <p className="text-[11px] text-amber-700">Under review</p>}
           {/* Only show Redeem once at least one card has actually been
               revealed - opening "Mark as Redeemed" / redeem instructions
               before the customer has even seen a real code is premature and
@@ -475,16 +481,16 @@ function VoucherCard({ order, expanded, onToggle, onRedeemed, clientId }: {
           )}
         </div>
       </div>
-      <button
+      {(!issuance || issuance === "COMPLETE") && <button
         onClick={onToggle}
         className="w-full text-center text-[11px] font-medium py-1.5 flex items-center justify-center gap-1"
         style={{ color: "#7b5cff" }}
       >
         {expanded ? <ChevronUp size={12} /> : <ChevronDown size={12} />}
         {expanded ? "Hide" : "View Vouchers"}
-      </button>
+      </button>}
 
-      {expanded && (
+      {expanded && (!issuance || issuance === "COMPLETE") && (
         <div className="px-2 pb-3">
           {vouchers.length > 0 ? (
             <div className="flex flex-wrap gap-2">
@@ -798,6 +804,11 @@ type VoucherSubTab = "cash" | "supercoin";
 
 export default function Orders() {
   const { user, isAuthenticated } = useAuthContext();
+  return <OrdersContent key={isAuthenticated ? user?.clientId : "signed-out"} />;
+}
+
+function OrdersContent() {
+  const { user, isAuthenticated } = useAuthContext();
   const [, setLocation] = useLocation();
   const [orderTab, setOrderTab] = useState<OrderTab>("vouchers");
   const [voucherSubTab, setVoucherSubTab] = useState<VoucherSubTab>("cash");
@@ -807,16 +818,35 @@ export default function Orders() {
   const [error, setError] = useState(false);
   const [expandedId, setExpandedId] = useState<string | null>(null);
   const [successOrder, setSuccessOrder] = useState<any | null>(null);
+  const gccRedeemedKey = user?.clientId ? `${REDEEMED_KEY}:gcc:${user.clientId}` : undefined;
   const [redeemed, setRedeemed] = useState<any[]>(() => {
-    try { return JSON.parse(localStorage.getItem(REDEEMED_KEY) || "[]"); } catch { return []; }
+    try {
+      const legacy = JSON.parse(localStorage.getItem(REDEEMED_KEY) || "[]");
+      const legacyIndia = legacy.filter((entry: { vouchers?: VoucherView[] }) =>
+        !entry.vouchers?.some(voucher => voucher.regionalCurrency));
+      const gcc = gccRedeemedKey ? JSON.parse(localStorage.getItem(gccRedeemedKey) || "[]") : [];
+      return [...gcc, ...legacyIndia];
+    } catch {
+      return [];
+    }
   });
 
   // silent === true: reload data in place (no spinner, no error screen, keeps
   // the list and expanded card as they are). Used after a reveal. Anything
   // else (e.g. a button click passing the event) is a normal full reload.
+  const requestState = useRef({ active: false, inFlight: false });
+  useEffect(() => {
+    const state = requestState.current;
+    state.active = true;
+    return () => { state.active = false; };
+  }, []);
+
   const fetchOrders = useCallback(async (silent?: unknown) => {
     const quiet = silent === true;
     if (!user?.clientId) { setCashOrders([]); setSuperCoinOrders([]); return; }
+    const state = requestState.current;
+    if (state.inFlight) return;
+    state.inFlight = true;
     if (!quiet) { setLoading(true); setError(false); }
     try {
       const [cashRes, scRes, gccRes] = await Promise.all([
@@ -824,6 +854,7 @@ export default function Orders() {
         fetchNewOrders(user.clientId, "SUPERCOIN"),
         fetchNewOrders(user.clientId, "GCC_QUOTE").catch(() => null),
       ]);
+      if (!state.active) return;
       const sortFn = (a: any, b: any) => new Date(b.created_at).getTime() - new Date(a.created_at).getTime();
       const cashOrdersData = cashRes?.orders || cashRes?.data?.orders || [];
       const gccOrdersData = gccRes?.orders || gccRes?.data?.orders || [];
@@ -836,8 +867,11 @@ export default function Orders() {
       }
       setCashOrders([...combinedCash.values()].map(mapOrder).sort(sortFn));
       setSuperCoinOrders((Array.isArray(superCoinOrdersData) ? superCoinOrdersData : []).map(mapOrder).sort(sortFn));
-    } catch { if (!quiet) { setError(true); setCashOrders([]); setSuperCoinOrders([]); } }
-    finally { if (!quiet) setLoading(false); }
+    } catch { if (state.active && !quiet) { setError(true); setCashOrders([]); setSuperCoinOrders([]); } }
+    finally {
+      state.inFlight = false;
+      if (state.active && !quiet) setLoading(false);
+    }
   }, [user?.clientId]);
 
   useEffect(() => { if (isAuthenticated) fetchOrders(); }, [isAuthenticated, fetchOrders]);
@@ -862,6 +896,13 @@ export default function Orders() {
     }
   }, [cashOrders, superCoinOrders]);
 
+  const hasPendingGcc = cashOrders.some(order => gccIssuanceState(order) === "GCC_PROCESSING");
+  useEffect(() => {
+    if (!isAuthenticated || !hasPendingGcc) return;
+    const timer = window.setInterval(() => fetchOrders(true), 30_000);
+    return () => window.clearInterval(timer);
+  }, [isAuthenticated, hasPendingGcc, fetchOrders]);
+
   const redeemedIds = new Set(redeemed.map((r: any) => r.id || r.orderNumber));
 
   const handleRedeemed = (order: any, vouchers: VoucherView[]) => {
@@ -876,9 +917,15 @@ export default function Orders() {
       vouchers,
       redeemedAt: new Date().toISOString(),
     };
-    const updated = [entry, ...redeemed];
+    const isGcc = gccIssuanceState(order) === "COMPLETE";
+    const recorded = isGcc ? { ...entry, isGcc: true, vouchers: [] } : entry;
+    const updated = [recorded, ...redeemed];
     setRedeemed(updated);
-    localStorage.setItem(REDEEMED_KEY, JSON.stringify(updated));
+    if (isGcc && gccRedeemedKey) {
+      localStorage.setItem(gccRedeemedKey, JSON.stringify(updated.filter(item => item.isGcc)));
+    } else if (!isGcc) {
+      localStorage.setItem(REDEEMED_KEY, JSON.stringify(updated.filter(item => !item.isGcc)));
+    }
     setSuccessOrder(entry);
   };
 

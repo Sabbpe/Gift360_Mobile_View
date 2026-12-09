@@ -46,6 +46,13 @@ interface ScratchCardProps {
   redeemSteps?: string;
 }
 
+type RegionalCredentials = {
+  cardNumber?: string;
+  codeOrPin: string | null;
+  activationCode?: string;
+  activationUrl?: string;
+};
+
 export function ScratchCard({
   cardNumber: legacyCardNumber,
   cardPin: legacyCardPin,
@@ -62,8 +69,8 @@ export function ScratchCard({
   message,
   logoUrl,
   profileUrl,
-  activationCode,
-  activationUrl,
+  activationCode: legacyActivationCode,
+  activationUrl: legacyActivationUrl,
   redemptionWebsite,
   brandId,
   regionalCurrency,
@@ -74,11 +81,13 @@ export function ScratchCard({
   const [showGate, setShowGate] = useState(false);
   const [voucherState, setVoucherState] = useState<VoucherState>(initialState);
   const [copiedField, setCopiedField] = useState<"number" | "pin" | null>(null);
-  const [credentials, setCredentials] = useState<{ cardNumber?: string; codeOrPin: string | null }>();
+  const [credentials, setCredentials] = useState<RegionalCredentials>();
   const [balance, setBalance] = useState<{ cardId?: string; amount?: string; loading?: boolean; unavailable?: boolean }>();
   const balanceLoading = balance?.cardId === itemId && balance?.loading;
   const cardNumber = regionalCurrency ? credentials?.cardNumber ?? "" : legacyCardNumber;
   const cardPin = regionalCurrency ? credentials?.codeOrPin ?? "" : legacyCardPin;
+  const activationCode = regionalCurrency ? credentials?.activationCode : legacyActivationCode;
+  const activationUrl = regionalCurrency ? credentials?.activationUrl : legacyActivationUrl;
   const currencyLabel = regionalCurrency ? regionalCurrency + " " : "₹";
   const codeLabel = regionalCurrency === "SAR" ? "Voucher code" : "Card PIN";
 
@@ -86,7 +95,7 @@ export function ScratchCard({
     setCredentials(undefined);
     if (!regionalCurrency || voucherState !== "SCRATCHED" || !itemId) return;
     const controller = new AbortController();
-    void brandApi.post<{ cardNumber?: string; codeOrPin: string | null }>("/v1/gcc/checkout/voucher",
+    void brandApi.post<RegionalCredentials>("/v1/gcc/checkout/voucher",
       { orderItemId, cardId: itemId }, { signal: controller.signal })
       .then(({ data }) => { if (!controller.signal.aborted) setCredentials(data); })
       .catch(() => {});
