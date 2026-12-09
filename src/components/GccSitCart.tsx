@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { useMutation, useQuery } from "@tanstack/react-query";
 import { isAxiosError } from "axios";
-import { Link } from "wouter";
+import { Link, useLocation } from "wouter";
 import Header from "@/components/Header";
 import Footer from "@/components/Footer";
 import MobileBottomNav from "@/components/MobileBottomNav";
@@ -11,7 +11,7 @@ import { ArrowLeft, ArrowRight, CheckCircle2, Loader2, ShieldCheck, ShoppingBag,
 import { brandApi } from "@/lib/valuedesignApi";
 import { initiateBackendPayment } from "@/api/paymentApi";
 import PayUsingSheet from "@/components/PayUsingSheet";
-import { setCatalogueMarket } from "@/lib/catalogueMarket";
+import { catalogueMarkets, setCatalogueMarket, type GccMarket } from "@/lib/catalogueMarket";
 
 type Draft = {
   brandId: string;
@@ -99,7 +99,7 @@ function SitReview({ item, clientId }: { item: Draft; clientId: string }) {
     queryKey: ["gcc-review", clientId, draftKey(item), item.quantity],
     queryFn: async ({ signal }) => {
       const response = await brandApi.post<ValidationResult>(
-        `/v1/catalogue/sit/${encodeURIComponent(item.country)}/brands/${encodeURIComponent(item.brandId)}/${item.country === "AE" ? "quote" : "validate"}`,
+        `/v1/catalogue/sit/${encodeURIComponent(item.country)}/brands/${encodeURIComponent(item.brandId)}/validate`,
         { denomination: item.denomination, quantity: item.quantity },
         { signal },
       );
@@ -145,7 +145,8 @@ function SitReview({ item, clientId }: { item: Draft; clientId: string }) {
   );
 }
 
-export default function GccSitCart({ clientId, review, country }: { clientId: string; review?: string; country?: "AE" }) {
+export default function GccSitCart({ clientId, review, country }: { clientId: string; review?: string; country?: GccMarket }) {
+  const [, navigate] = useLocation();
   const [items, setItems] = useState(() => readDrafts(clientId));
   const [selected, setSelected] = useState<string>();
   const markets = useQuery({
@@ -167,13 +168,13 @@ export default function GccSitCart({ clientId, review, country }: { clientId: st
       <main className="mx-auto grid w-full max-w-3xl flex-1 content-start gap-4 px-4 py-6 sm:px-6">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <Button asChild variant="ghost" className="-ml-2 rounded-xl text-[#5636AE]"><Link href="/brands"><ArrowLeft /> Continue shopping</Link></Button>
-          {country === "AE"
-            ? <Button variant="outline" onClick={() => setCatalogueMarket("IN")}>Switch to India cart</Button>
+          {country
+            ? <Button variant="outline" onClick={() => { setCatalogueMarket("IN"); navigate("/cart"); }}>Switch to India cart</Button>
             : <Button asChild variant="outline"><Link href="/cart">India cart</Link></Button>}
         </div>
         <div className="flex items-center gap-3 rounded-3xl border border-violet-100 bg-gradient-to-br from-[#F0E7FF] via-[#F8F5FF] to-white px-5 py-4 shadow-[0_8px_24px_rgba(108,92,231,0.10)]">
           <span className="grid size-11 shrink-0 place-items-center rounded-2xl bg-white text-[#6C5CE7] shadow-sm"><ShoppingBag aria-hidden className="size-5" /></span>
-          <h1 className="text-2xl font-semibold text-[#30234F]">{country === "AE" ? "UAE cart" : "SIT cart"}</h1>
+          <h1 className="text-2xl font-semibold text-[#30234F]">{country ? `${catalogueMarkets[country].label} cart` : "SIT cart"}</h1>
         </div>
         {markets.isPending && <p role="status" className="flex items-center gap-2 rounded-2xl bg-white p-5 text-sm text-[#675888]"><Loader2 className="size-4 animate-spin text-[#6C5CE7]" /> Checking cart access…</p>}
         {(markets.isError || markets.data?.length === 0) && <p role="status" className="rounded-2xl bg-white p-5 text-sm text-[#675888]">The cart is unavailable for this session.</p>}

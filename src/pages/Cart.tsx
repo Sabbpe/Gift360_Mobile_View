@@ -247,11 +247,11 @@ export default function Cart() {
   const search = new URLSearchParams(useSearch());
   const { isAuthenticated, user } = useAuthContext();
   const market = useCatalogueMarket();
-  if ((market === "AE" || search.get("gcc") === "1") && isAuthenticated && user?.clientId) {
+  if ((market !== "IN" || search.get("gcc") === "1") && isAuthenticated && user?.clientId) {
     return <GccSitCart key={`${user.clientId}/${market}`} clientId={user.clientId}
-      country={market === "AE" ? market : undefined} review={search.get("review") ?? undefined} />;
+      country={market !== "IN" ? market : undefined} review={search.get("review") ?? undefined} />;
   }
-  if (market === "AE") return <><Header /><main className="p-6"><Link href="/login?redirect=/cart">Sign in to view your UAE cart</Link></main></>;
+  if (market !== "IN" || search.get("gcc") === "1") return <><Header /><main className="p-6"><Link href="/login?redirect=/cart">Sign in to view your regional cart</Link></main></>;
   return <IndiaCart />;
 }
 
