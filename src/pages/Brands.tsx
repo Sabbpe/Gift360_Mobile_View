@@ -5,7 +5,7 @@ import { isAxiosError } from "axios";
 import { saveGccSitDraft } from "@/components/GccSitCart";
 import { brandApi } from "@/lib/valuedesignApi";
 import { useAuthContext } from "@/contexts/AuthContext";
-import { setCatalogueMarket, useCatalogueMarket } from "@/lib/catalogueMarket";
+import { catalogueMarkets, isCatalogueMarket, setCatalogueMarket, useCatalogueMarket, type GccMarket } from "@/lib/catalogueMarket";
 import Header from "@/components/Header";
 import Footer from "@/components/Footer";
 import { Input } from "@/components/ui/input";
@@ -86,6 +86,8 @@ function SitSelection({ brand, productPath, country, clientId }: {
   brand: MarketBrand; productPath: string; country: string; clientId: string;
 }) {
   const [, navigate] = useLocation();
+  const shoppingMarket = useCatalogueMarket();
+  const cartPath = shoppingMarket === country ? "/cart" : "/cart?gcc=1";
   const [amount, setAmount] = useState("");
   const [quantity, setQuantity] = useState("1");
   const [saved, setSaved] = useState(false);
@@ -117,7 +119,7 @@ function SitSelection({ brand, productPath, country, clientId }: {
       currency: preview.currency, denomination: preview.denomination, quantity: preview.quantity,
     });
     setSaved(true);
-    if (buyNow) navigate(`/cart?${country === "AE" ? "" : "gcc=1&"}review=${encodeURIComponent(key)}`);
+    if (buyNow) navigate(`${cartPath}${cartPath.includes("?") ? "&" : "?"}review=${encodeURIComponent(key)}`);
   }
 
   return (
@@ -189,7 +191,7 @@ function SitSelection({ brand, productPath, country, clientId }: {
           </div>
         </>
       )}
-      {saved && <a href={country === "AE" ? "/cart" : "/cart?gcc=1"} className="inline-flex items-center gap-2 text-sm font-medium text-[#5636AE] underline-offset-4 hover:underline"><CheckCircle2 className="size-4" /> Saved. Open cart</a>}
+      {saved && <a href={cartPath} className="inline-flex items-center gap-2 text-sm font-medium text-[#5636AE] underline-offset-4 hover:underline"><CheckCircle2 className="size-4" /> Saved. Open cart</a>}
     </form>
   );
 }
@@ -246,8 +248,8 @@ function MarketBrandList({ country, clientId, sit = false }: { country: string; 
     && brand.brand_name.toLowerCase().includes(search.trim().toLowerCase()));
   return (
     <>
-      {country === "AE" && <div className="flex flex-wrap gap-3">
-        <Input className="flex-1" aria-label="Search UAE vouchers" placeholder="Search vouchers"
+      {sit && <div className="flex flex-wrap gap-3">
+        <Input className="flex-1" aria-label="Search vouchers" placeholder="Search vouchers"
           value={search} onChange={event => setSearch(event.target.value)} />
         {categories.length > 0 && <select className="rounded-xl border bg-white px-3 text-sm"
           aria-label="Voucher category" value={category} onChange={event => setCategory(event.target.value)}>
@@ -361,10 +363,11 @@ function useSearchParams() {
 
 export default function Brands() {
   const market = useCatalogueMarket();
-  return market === "AE" ? <UaeCatalogue /> : <IndiaBrands />;
+  return market === "IN" ? <IndiaBrands /> : <RegionalCatalogue key={market} market={market} />;
 }
 
-function UaeCatalogue() {
+function RegionalCatalogue({ market }: { market: GccMarket }) {
+  const label = catalogueMarkets[market].label;
   const { isAuthenticated, user } = useAuthContext();
   const clientId = isAuthenticated ? user?.clientId : undefined;
   const markets = useQuery({
@@ -379,17 +382,23 @@ function UaeCatalogue() {
       <Header />
       <main className="mx-auto grid max-w-5xl gap-4 px-4 py-6">
         <div className="flex flex-wrap items-center justify-between gap-2">
-          <h1 className="text-xl font-semibold">United Arab Emirates gift vouchers</h1>
-          <Button variant="outline" onClick={() => setCatalogueMarket("IN")}>Switch to India</Button>
+          <h1 className="text-xl font-semibold">{label} gift vouchers</h1>
+          <label className="flex items-center gap-2 text-sm">Shopping country
+            <select className="h-10 rounded-xl border bg-white px-3" value={market} onChange={event => {
+              if (isCatalogueMarket(event.target.value)) setCatalogueMarket(event.target.value);
+            }}>
+              {Object.entries(catalogueMarkets).map(([code, item]) => <option key={code} value={code}>{item.label}</option>)}
+            </select>
+          </label>
         </div>
-        {!clientId ? <a href="/login?redirect=/brands">Sign in to view UAE vouchers</a>
-          : markets.isPending ? <p role="status">Checking UAE catalogue access…</p>
-          : markets.data?.includes("AE") ? (
+        {!clientId ? <a href="/login?redirect=/brands">Sign in to view {label} vouchers</a>
+          : markets.isPending ? <p role="status">Checking {label} catalogue access…</p>
+          : markets.data?.includes(market) ? (
             <>
-              <Button asChild variant="outline" className="justify-self-start"><a href="/cart">UAE cart</a></Button>
-              <MarketBrandList key={clientId} country="AE" clientId={clientId} sit />
+              <Button asChild variant="outline" className="justify-self-start"><a href="/cart">{label} cart</a></Button>
+              <MarketBrandList key={`${market}/${clientId}`} country={market} clientId={clientId} sit />
             </>
-          ) : <p role="status">UAE vouchers are unavailable for this account.</p>}
+          ) : <p role="status">{label} vouchers are unavailable for this account.</p>}
       </main>
       <Footer />
       <MobileBottomNav />
@@ -415,7 +424,7 @@ function IndiaBrands() {
     queryFn: async () => (await brandApi.get<string[]>("/v1/catalogue/markets")).data,
     retry: false,
   });
-  const otherMarkets = markets.filter(country => country !== "AE");
+  const otherMarkets = [...new Set([...markets, ...allSitMarkets])].filter(country => country !== "IN");
   const market = otherMarkets.includes(savedMarket) ? savedMarket : "IN";
   const marketSelector = otherMarkets.length > 0 && (
     <label className="flex items-center gap-3 text-sm font-medium">
@@ -425,7 +434,8 @@ function IndiaBrands() {
         value={market}
         onChange={(event) => {
           const country = event.target.value;
-          setSavedMarket(country);
+          if (isCatalogueMarket(country)) setCatalogueMarket(country);
+          else setSavedMarket(country);
         }}
       >
         {["IN", ...otherMarkets].map((country) => (
@@ -1209,7 +1219,7 @@ const handleVoucherSelect = (voucher: TopBrandVoucher) => {
 
       <main className="flex-1">
         {sitEntry && <div className="bg-white px-4 py-2">{sitEntry}</div>}
-        {markets.length > 0 && <div className="bg-white px-4 py-2">{marketSelector}</div>}
+        {marketSelector && <div className="bg-white px-4 py-2">{marketSelector}</div>}
         {/* HEADER BAR */}
         <header
           className="flex items-center justify-between px-4 py-3 bg-white border-b border-gray-100"

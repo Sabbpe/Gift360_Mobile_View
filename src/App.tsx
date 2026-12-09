@@ -118,7 +118,7 @@ function AppRoutes() {
 
   return (
     <Switch>
-      <Route path="/" component={market === "AE" ? Brands : Home} />
+      <Route path="/" component={market !== "IN" ? Brands : Home} />
       <Route path="/distributor" component={DistributorLandingPage} />
       <Route path="/reseller" component={ResellerLandingPage} />
       <Route path="/reseller/dashboard" component={ResellerDashboard} />
@@ -130,10 +130,10 @@ function AppRoutes() {
       <Route path="/login" component={Login} />
       <Route path="/register" component={Register} />
       <Route path="/brands" component={Brands} />
-      <Route path="/brands/:id" component={market === "AE" ? Brands : BrandDetailsPage} />
-      <Route path="/categories" component={market === "AE" ? Brands : Categories} />
-      <Route path="/offers" component={market === "AE" ? Brands : Offers} />
-      <Route path="/voucher/:id" component={market === "AE" ? Brands : VoucherDetails} />
+      <Route path="/brands/:id" component={market !== "IN" ? Brands : BrandDetailsPage} />
+      <Route path="/categories" component={market !== "IN" ? Brands : Categories} />
+      <Route path="/offers" component={market !== "IN" ? Brands : Offers} />
+      <Route path="/voucher/:id" component={market !== "IN" ? Brands : VoucherDetails} />
       <Route path="/cart" component={Cart} />
       <Route path="/payment-result" component={PaymentResult} />
       <Route path="/orders" component={Orders} />

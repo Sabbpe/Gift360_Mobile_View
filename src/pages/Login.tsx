@@ -7,7 +7,7 @@ import { useSendOtp } from "@/hooks/useSendOtp";
 import { useLoginWithOtp } from "@/hooks/useLoginWithOtp";
 import { useAuthContext } from "@/contexts/AuthContext";
 import { useToast } from "@/hooks/use-toast";
-import { catalogueMarkets, setCatalogueMarket, useCatalogueMarket } from "@/lib/catalogueMarket";
+import { catalogueMarkets, isCatalogueMarket, setCatalogueMarket, useCatalogueMarket } from "@/lib/catalogueMarket";
 import {
   savePostLoginRedirect, peekPostLoginRedirect, consumePostLoginRedirect,
   savePrefillMobile, consumePrefillMobile,
@@ -19,6 +19,7 @@ export default function Login() {
   const isSessionExpired = searchParams.includes("session=expired");
   const [mobile, setMobile] = useState(() => consumePrefillMobile());
   const market = useCatalogueMarket();
+  const [dialCode, setDialCode] = useState("+91");
   const [error, setError] = useState("");
   const [mobileError, setMobileError] = useState("");
   const [otp, setOtp] = useState(["", "", "", ""]);
@@ -172,20 +173,29 @@ export default function Login() {
       <label className="mb-2 grid gap-1 text-xs font-medium">
         Shopping country
         <select className="h-9 rounded-[10px] border border-[#D9D9D9] bg-white px-2.5"
-          value={market} onChange={event => setCatalogueMarket(event.target.value === "AE" ? "AE" : "IN")}>
-          <option value="IN">{catalogueMarkets.IN.label}</option>
-          <option value="AE">{catalogueMarkets.AE.label}</option>
+          value={market} onChange={event => {
+            if (isCatalogueMarket(event.target.value)) setCatalogueMarket(event.target.value);
+          }}>
+          {Object.entries(catalogueMarkets).map(([code, item]) => <option key={code} value={code}>{item.label}</option>)}
         </select>
       </label>
       {/* Mobile input */}
       <div className="mb-2">
         <div className="flex items-center rounded-[10px] border border-[#D9D9D9] bg-white overflow-hidden">
-          <div className="flex items-center gap-1 px-2.5 h-9 bg-[#F7F7FA] border-r border-[#EBEBEB] shrink-0">
-            <span className="text-[13px] leading-none">🇮🇳</span>
-            <span className="text-[12px] font-medium text-black">+91</span>
-            <svg className="w-2.5 h-2.5 text-[#A1A1A1]" viewBox="0 0 12 12" fill="none">
-              <path d="M3 5L6 8L9 5" stroke="currentColor" strokeWidth="1.2" strokeLinecap="round" strokeLinejoin="round"/>
-            </svg>
+          <div className="flex items-center px-2 h-9 bg-[#F7F7FA] border-r border-[#EBEBEB] shrink-0">
+            <select
+              aria-label="UAT mobile country code"
+              title="UAT: continue using your registered 10-digit test mobile number"
+              value={dialCode}
+              onChange={(event) => setDialCode(event.target.value)}
+              disabled={otpSent || sendOtpMutation.isPending}
+              className="h-8 bg-transparent text-[12px] font-medium text-black cursor-pointer focus:outline-none"
+            >
+              <option value="+91">IN +91</option>
+              <option value="+971">AE +971</option>
+              <option value="+968">OM +968</option>
+              <option value="+966">SA +966</option>
+            </select>
           </div>
           <Input
             type="tel"
