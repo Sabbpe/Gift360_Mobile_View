@@ -12,6 +12,7 @@ import { useValidateOrder } from "@/hooks/useValidateOrder";
 import { useBackendPaymentInitiation } from "@/hooks/useBackendPaymentInitiation";
 import { usePaymentMethodFees, computeMethodFee } from "@/hooks/usePaymentMethodFees";
 import PayUsingSheet from "@/components/PayUsingSheet";
+import { inlineCardCheckoutUrl } from "@/components/InlineCardCheckout";
 import PayUsingField, { payMethodSubtext } from "@/components/PayUsingField";
 import { useSuperCoinEarnEstimate } from "@/hooks/useSuperCoinEarnEstimate";
 import { isSuperCoinEligible } from "@/lib/supercoin-excluded-brands";
@@ -52,7 +53,7 @@ import { getImageUrl } from "@/utils/imageUrl";
 
 import { useHideSupportFab } from "@/hooks/useHideSupportFab";
 
-import { easebuzzPaymentModes, isUpiPaymentMethod } from "@/lib/paymentModes";
+import { easebuzzPaymentModes } from "@/lib/paymentModes";
 import { useFetchWallet } from "@/hooks/useFetchWallet";
 import { useStoredSuperCoinBalance } from "@/hooks/useStoredSuperCoinBalance";
 const MAX_QUANTITY_PER_ITEM = 3;
@@ -582,7 +583,7 @@ const scBalance = useStoredSuperCoinBalance(user?.clientId, user?.mobile);
     return response.orderNumber;
   };
 
-  const startBackendPayment = (orderNumber: string, methodCode?: string) => {
+  const startBackendPayment = (orderNumber: string, methodCode?: string, inline?: (url: URL | null) => void) => {
     backendPaymentMutation.mutate(
       {
         orderNumber,
@@ -597,6 +598,7 @@ const scBalance = useStoredSuperCoinBalance(user?.clientId, user?.mobile);
             response.payment_url || response.paymentUrl || response.data;
 
           if (!isSuccess || !paymentUrl) {
+            inline?.(null);
             void unholdSuperCoin();
             setPaymentFlowOpen(false);
             setIsProcessing(false);
@@ -613,6 +615,10 @@ const scBalance = useStoredSuperCoinBalance(user?.clientId, user?.mobile);
           // The hold is redeemed server-side against this order; just drop the
           // local reference (same as Cart before redirecting).
           scHoldContextRef.current = null;
+          if (inline) {
+            inline(inlineCardCheckoutUrl(paymentUrl));
+            return;
+          }
           try {
             clearCart();
           } catch (e) {
@@ -621,6 +627,7 @@ const scBalance = useStoredSuperCoinBalance(user?.clientId, user?.mobile);
           window.location.href = paymentUrl;
         },
         onError: (error: any) => {
+          inline?.(null);
           void unholdSuperCoin();
           setPaymentFlowOpen(false);
           setIsProcessing(false);
@@ -2062,22 +2069,14 @@ const scBalance = useStoredSuperCoinBalance(user?.clientId, user?.mobile);
           setPayUsingOrder(null);
           window.location.assign("/orders");
         }}
-        onCardMethod={(code) => {
+        onCardMethod={(code, inline) => {
           const ref = payUsingOrder;
           if (!ref) return;
           setSelectedPaymentMethod(code);
-          setPayUsingOrder(null);
-          startBackendPayment(ref, code);
+          if (!inline) setPayUsingOrder(null);
+          startBackendPayment(ref, code, inline);
         }}
-        onFallbackToOtherMethods={(code) => {
-          const ref = payUsingOrder;
-          if (!ref) return;
-          const fallback =
-            code ?? paymentMethods.find((m) => !isUpiPaymentMethod(m.code))?.code;
-          if (fallback) setSelectedPaymentMethod(fallback);
-          setPayUsingOrder(null);
-          startBackendPayment(ref, fallback);
-        }}
+        showOtherMethods
       />
 
       <AddToCartSuccessModal open={showSuccess} />

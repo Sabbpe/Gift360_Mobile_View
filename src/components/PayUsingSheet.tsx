@@ -18,6 +18,8 @@ import { openUpiUrlNative } from "@/plugins/upi";
 import UpiQrCode from "@/components/UpiQrCode";
 import PaymentProcessingModal from "@/components/PaymentProcessingModal";
 import CardTypeSheet from "@/components/CardTypeSheet";
+import InlineCardCheckout from "@/components/InlineCardCheckout";
+import { Input } from "@/components/ui/input";
 
 interface PayUsingSheetProps {
   open: boolean;
@@ -31,8 +33,8 @@ interface PayUsingSheetProps {
   onLeavePending: (orderNumber: string) => void;
   onPaid: (orderNumber: string) => void;
   /** NetBanking / Debit / Credit -> Easebuzz (UPI is never sent there). */
-  onCardMethod: (code: string) => void;
-  onFallbackToOtherMethods?: (code?: string) => void;
+  onCardMethod: (code: string, inline?: (url: URL | null) => void) => void;
+  showOtherMethods?: boolean;
 }
 
 const money = (value: number): string => `₹${value.toFixed(2)}`;
@@ -55,7 +57,7 @@ export default function PayUsingSheet({
   onLeavePending,
   onPaid,
   onCardMethod,
-  onFallbackToOtherMethods,
+  showOtherMethods,
 }: PayUsingSheetProps) {
   const nativeIos = isNativeIos();
   const installed = useInstalledUpiApps({ enabled: nativeIos });
@@ -70,6 +72,9 @@ export default function PayUsingSheet({
   const [qrValue, setQrValue] = useState<string | null>(null);
   const [launchError, setLaunchError] = useState<string | null>(null);
   const [cardTypeOpen, setCardTypeOpen] = useState(false);
+  const [cardCheckout, setCardCheckout] = useState<{ code: string; url?: URL | null; previewSubmitted?: boolean }>();
+  const previewSetting = import.meta.env.VITE_CARD_ENTRY_PREVIEW;
+  const cardPreview = previewSetting === undefined ? import.meta.env.DEV : previewSetting === "true";
 
   const upiMethod = methods.find((m) => isUpiPaymentMethod(m.code));
   const upiFee = upiMethod ? computeMethodFee(upiMethod, cashAmount) : null;
@@ -87,10 +92,12 @@ export default function PayUsingSheet({
       setQrValue(null);
       setLaunchError(null);
       setCardTypeOpen(false);
+      setCardCheckout(undefined);
     }
   }, [open, stop]);
 
   const beginIntent = useCallback(async () => {
+    if (cardCheckout) return null;
     setLaunchError(null);
     const response = await start();
     if (!response?.deeplink) {
@@ -101,7 +108,7 @@ export default function PayUsingSheet({
     setProcessingOpen(true);
     setPendingPrompt(false);
     return response;
-  }, [start]);
+  }, [start, cardCheckout]);
 
   const handleApp = async (app: IosUpiApp) => {
     setQrValue(null);
@@ -172,12 +179,20 @@ export default function PayUsingSheet({
 
   const handleFallback = () => {
     setProcessingOpen(false);
-    onClose();
-    onFallbackToOtherMethods?.();
+    setCardTypeOpen(true);
   };
 
-  const handleCardTypeSelect = (code: string) => {
+  const handleCardTypeSelect = (selectedCode: string) => {
+    if (cardCheckout) return;
     setCardTypeOpen(false);
+    const code = selectedCode.trim().toUpperCase();
+    if (code === "DC" || code === "CC") {
+      setCardCheckout({ code });
+      if (!cardPreview) {
+        onCardMethod(code, url => setCardCheckout(current => current?.code === code ? { code, url } : current));
+      }
+      return;
+    }
     onCardMethod(code);
   };
 
@@ -325,11 +340,14 @@ export default function PayUsingSheet({
                 </p>
                 {cardMethods.map((method) => {
                   const fee = computeMethodFee(method, cashAmount);
+                  const code = method.code.trim().toUpperCase();
                   return (
+                    <div key={method.code} className="grid gap-2">
                     <button
-                      key={method.code}
                       type="button"
-                      onClick={() => onCardMethod(method.code)}
+                      disabled={!!cardCheckout}
+                      aria-expanded={code === "DC" || code === "CC" ? cardCheckout?.code === code : undefined}
+                      onClick={() => handleCardTypeSelect(method.code)}
                       className="flex w-full items-center gap-3 rounded-2xl border border-[#E2D9FF] bg-white px-3 py-3 text-left shadow-sm active:scale-[0.99]"
                     >
                       <span className="grid h-9 w-9 shrink-0 place-items-center rounded-full bg-[#F7F2FF] text-[#5B2B99]">
@@ -347,14 +365,71 @@ export default function PayUsingSheet({
                         {total(fee)}
                       </span>
                     </button>
+                    {cardCheckout?.code === code && (
+                      <div className="grid gap-2 rounded-2xl border border-violet-200 bg-violet-50 p-3">
+                        <div className="flex items-center justify-between text-xs text-violet-900">
+                          <span className="font-semibold">Enter card details</span>
+                          {(cardPreview || cardCheckout.url !== undefined) && <button type="button" className="underline"
+                            onClick={() => setCardCheckout(undefined)}>Change method</button>}
+                        </div>
+                        {cardPreview ? (
+                          <div className="grid grid-cols-[minmax(0,1fr)_5.5rem] gap-3 text-xs text-[#3B1E78]">
+                            <p className="col-span-2 text-violet-800">Preview · test data only</p>
+                            <label className="grid gap-1 font-medium">Card number
+                              <Input autoComplete="off" inputMode="numeric" maxLength={23} placeholder="0000 0000 0000 0000"
+                                className="h-10 rounded-xl border-violet-200 bg-white" />
+                            </label>
+                            <label className="grid gap-1 font-medium">Expiry
+                              <Input autoComplete="off" inputMode="numeric" maxLength={5} placeholder="MM/YY"
+                                onChange={event => {
+                                  const input = event.currentTarget;
+                                  const deleting = (event.nativeEvent as InputEvent).inputType?.startsWith("delete");
+                                  const digits = input.value.replace(/\D/g, "").slice(0, 4);
+                                  const padded = /^[2-9]/.test(digits) || /^[1-9]\//.test(input.value)
+                                    ? `0${digits}`.slice(0, 4) : digits;
+                                  input.value = padded.length > 2 || (padded.length === 2 && !deleting)
+                                    ? `${padded.slice(0, 2)}/${padded.slice(2)}` : padded;
+                                }}
+                                onBlur={event => {
+                                  const input = event.currentTarget;
+                                  if (/^[1-9]$/.test(input.value)) input.value = `0${input.value}/`;
+                                }}
+                                className="h-10 rounded-xl border-violet-200 bg-white" />
+                            </label>
+                            <label className="grid gap-1 font-medium">Cardholder name
+                              <Input autoComplete="off" maxLength={80} placeholder="Name on card"
+                                onChange={event => { event.currentTarget.value = event.currentTarget.value.toUpperCase(); }}
+                                className="h-10 rounded-xl border-violet-200 bg-white" />
+                            </label>
+                            <label className="grid gap-1 font-medium">CVV
+                              <Input autoComplete="off" type="password" inputMode="numeric" maxLength={4} placeholder="•••"
+                                onChange={event => {
+                                  event.currentTarget.value = event.currentTarget.value.replace(/\D/g, "").slice(0, 4);
+                                }}
+                                className="h-10 rounded-xl border-violet-200 bg-white" />
+                            </label>
+                            <button type="button" className="col-span-2 rounded-xl bg-violet-600 px-4 py-3 text-sm font-semibold text-white hover:bg-violet-700"
+                              onClick={() => onCardMethod(code)}>Pay {total(fee)}</button>
+                            {cardCheckout.previewSubmitted && (
+                              <p role="status" className="col-span-2 text-violet-800">Preview only. No payment was sent.</p>
+                            )}
+                          </div>
+                        ) : cardCheckout.url ? <InlineCardCheckout url={cardCheckout.url}
+                          onComplete={() => onLeavePending(orderNumber)} /> : cardCheckout.url === null
+                          ? <p role="alert" className="text-sm text-red-800">Card checkout is unavailable.</p>
+                          : <p role="status" className="text-sm text-violet-900">Opening secure card checkout…</p>}
+                      </div>
+                    )}
+                    </div>
                   );
                 })}
               </section>
             )}
 
-            {onFallbackToOtherMethods && (
+            {showOtherMethods && (
               <button
                 type="button"
+                disabled={!!cardCheckout}
                 onClick={() => setCardTypeOpen(true)}
                 className="w-full rounded-xl border border-[#E2D9FF] bg-[#F7F2FF] py-2.5 text-[12px] font-bold text-[#5B2B99] active:scale-95"
               >
@@ -382,7 +457,7 @@ export default function PayUsingSheet({
         onKeepWaiting={() => setPendingPrompt(false)}
         onLeave={handleLeave}
         onViewOrders={handleViewOrders}
-        onOtherMethods={onFallbackToOtherMethods ? handleFallback : undefined}
+        onOtherMethods={showOtherMethods ? handleFallback : undefined}
         onRequestClose={() => void handleRequestClose()}
       />
 

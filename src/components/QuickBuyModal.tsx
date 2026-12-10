@@ -5,8 +5,9 @@ import { useCart } from "@/hooks/useCart";
 import { useToast } from "@/hooks/use-toast";
 import { useBrandDetails } from "@/hooks/useBrandDetails";
 import PayUsingSheet from "@/components/PayUsingSheet";
+import { inlineCardCheckoutUrl } from "@/components/InlineCardCheckout";
 import PayUsingField, { payMethodSubtext } from "@/components/PayUsingField";
-import { easebuzzPaymentModes, isUpiPaymentMethod } from "@/lib/paymentModes";
+import { easebuzzPaymentModes } from "@/lib/paymentModes";
 import { useAuthContext } from "@/contexts/AuthContext";
 import { useCreateOrder } from "@/hooks/useCreateOrder";
 import { useBackendPaymentInitiation } from "@/hooks/useBackendPaymentInitiation";
@@ -314,7 +315,7 @@ const validateOrder = (orderNumber: string, totalAmount: number, choice: "EASEBU
   );
 };
 
-const initiateBackendPaymentNow = (orderNumber: string, methodCode?: string) => {
+const initiateBackendPaymentNow = (orderNumber: string, methodCode?: string, inline?: (url: URL | null) => void) => {
   backendPaymentMutation.mutate(
     {
       orderNumber,
@@ -325,8 +326,6 @@ const initiateBackendPaymentNow = (orderNumber: string, methodCode?: string) => 
     },
     {
     onSuccess: (response) => {
-      console.log("Backend payment initiation response:", response);
-
       const isSuccess = response.status === 1 || response.status === true;
       const paymentUrl =
         response.payment_url ||
@@ -334,6 +333,7 @@ const initiateBackendPaymentNow = (orderNumber: string, methodCode?: string) => 
         response.data;
 
       if (!isSuccess || !paymentUrl) {
+        inline?.(null);
         toast({
           title: "Payment initiation failed",
           description:
@@ -343,10 +343,15 @@ const initiateBackendPaymentNow = (orderNumber: string, methodCode?: string) => 
         return;
       }
 
+      if (inline) {
+        inline(inlineCardCheckoutUrl(paymentUrl));
+        return;
+      }
       window.location.href = paymentUrl;
       onClose();
     },
     onError: (error: any) => {
+      inline?.(null);
       console.error("Payment initiation error:", error);
       toast({
         title: "Payment failed",
@@ -564,22 +569,14 @@ const isProcessing =
           setPayUsingOrder(null);
           window.location.assign("/orders");
         }}
-        onCardMethod={(code) => {
+        onCardMethod={(code, inline) => {
           const ref = payUsingOrder;
           if (!ref) return;
           setSelectedPaymentMethod(code);
-          setPayUsingOrder(null);
-          initiateBackendPaymentNow(ref, code);
+          if (!inline) setPayUsingOrder(null);
+          initiateBackendPaymentNow(ref, code, inline);
         }}
-        onFallbackToOtherMethods={(code) => {
-          const ref = payUsingOrder;
-          if (!ref) return;
-          const fallback =
-            code ?? paymentMethods.find((m) => !isUpiPaymentMethod(m.code))?.code;
-          if (fallback) setSelectedPaymentMethod(fallback);
-          setPayUsingOrder(null);
-          initiateBackendPaymentNow(ref, fallback);
-        }}
+        showOtherMethods
       />
     </>
   );

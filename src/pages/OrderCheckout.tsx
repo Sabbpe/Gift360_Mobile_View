@@ -28,6 +28,7 @@ import { useFetchWallet } from "@/hooks/useFetchWallet";
 import { fetchOrderDetails } from "@/api/orderApi";
 import { initiateRetryPayment } from "@/api/paymentApi";
 import PayUsingSheet from "@/components/PayUsingSheet";
+import { inlineCardCheckoutUrl } from "@/components/InlineCardCheckout";
 import PayUsingField, { payMethodSubtext } from "@/components/PayUsingField";
 import { easebuzzPaymentModes, isUpiPaymentMethod } from "@/lib/paymentModes";
 import PaymentFlowSheet from "@/components/PaymentFlowSheet";
@@ -705,7 +706,8 @@ export default function OrderCheckout() {
 
   const initiateEasebuzz = async (
     methodCode: string | undefined,
-    prep: { selectedWalletUsage: boolean; walletDeduction: number; finalPayable: number }
+    prep: { selectedWalletUsage: boolean; walletDeduction: number; finalPayable: number },
+    inline?: (url: URL | null) => void
   ) => {
     const response = await initiateRetryPayment(
       orderNumber,
@@ -728,6 +730,10 @@ export default function OrderCheckout() {
       transaction_id: orderNumber,
       gateway: "sabbpe",
     });
+    if (inline) {
+      inline(inlineCardCheckoutUrl(paymentUrl));
+      return;
+    }
     window.location.href = paymentUrl;
   };
 
@@ -773,17 +779,22 @@ export default function OrderCheckout() {
   };
 
   // The chooser already ran preparePayment, so pay the chosen card method directly.
-  const handleCardMethod = async (code: string) => {
-    setPayUsingOrder(null);
+  const handleCardMethod = async (code: string, inline?: (url: URL | null) => void) => {
+    if (!inline) setPayUsingOrder(null);
     const prep = lastPrepRef.current;
     if (!prep) {
+      if (inline) {
+        inline(null);
+        return;
+      }
       void handlePayNow("EASEBUZZ", code);
       return;
     }
     setIsRetryingPayment(true);
     try {
-      await initiateEasebuzz(code, prep);
+      await initiateEasebuzz(code, prep, inline);
     } catch (error) {
+      inline?.(null);
       await cancelSuperCoinHoldIfNeeded(orderNumber);
       toast({
         title: "Checkout Failed",
@@ -1257,18 +1268,11 @@ export default function OrderCheckout() {
           setPayUsingOrder(null);
           window.location.assign("/orders");
         }}
-        onCardMethod={(code) => {
+        onCardMethod={(code, inline) => {
           setSelectedPaymentMethod(code);
-          void handleCardMethod(code);
+          void handleCardMethod(code, inline);
         }}
-        onFallbackToOtherMethods={(code) => {
-          const fallback =
-            code ?? paymentMethods.find((m) => !isUpiPaymentMethod(m.code))?.code;
-          if (fallback) {
-            setSelectedPaymentMethod(fallback);
-            void handleCardMethod(fallback);
-          }
-        }}
+        showOtherMethods
       />
 
       {superCoinIdentity && (

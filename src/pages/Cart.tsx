@@ -19,6 +19,7 @@ import { fetchPlatformFeeConfig } from "@/api/brandsApi";
 import { usePaymentMethodFees, computeMethodFee } from "@/hooks/usePaymentMethodFees";
 import { useSuperCoinEarnEstimate } from "@/hooks/useSuperCoinEarnEstimate";
 import PayUsingSheet from "@/components/PayUsingSheet";
+import { inlineCardCheckoutUrl } from "@/components/InlineCardCheckout";
 import PayUsingField, { payMethodSubtext } from "@/components/PayUsingField";
 import { trackEvent } from "@/lib/analytics";
 import { useBackendPaymentInitiation } from "@/hooks/useBackendPaymentInitiation";
@@ -1826,7 +1827,7 @@ const scBalance = useStoredSuperCoinBalance(user?.clientId, user?.mobile);
     );
   };
 
-  const startBackendPayment = (orderNumber: string, methodCode?: string) => {
+  const startBackendPayment = (orderNumber: string, methodCode?: string, inline?: (url: URL | null) => void) => {
     backendPaymentMutation.mutate(
       {
         orderNumber,
@@ -1836,13 +1837,12 @@ const scBalance = useStoredSuperCoinBalance(user?.clientId, user?.mobile);
       },
       {
       onSuccess: (response) => {
-        console.log("Backend payment initiation response:", response);
-
         const isSuccess = response.status === 1 || response.status === true;
         const paymentUrl =
           response.payment_url || response.paymentUrl || response.data;
 
         if (!isSuccess || !paymentUrl) {
+          inline?.(null);
           void cancelSuperCoinHoldIfNeeded(orderNumber);
           setPaymentSheetOpen(false);
           console.error("No payment URL in response:", response);
@@ -1856,8 +1856,6 @@ const scBalance = useStoredSuperCoinBalance(user?.clientId, user?.mobile);
           return;
         }
 
-        console.log("Redirecting to payment URL:", paymentUrl);
-
         paymentInFlightRef.current = true;
         clearActiveSuperCoinHold();
         // GA4 payment_initiated -- backend-driven SabbPe path (the current
@@ -1869,10 +1867,15 @@ const scBalance = useStoredSuperCoinBalance(user?.clientId, user?.mobile);
           transaction_id: orderNumber,
           gateway: "sabbpe",
         });
+        if (inline) {
+          inline(inlineCardCheckoutUrl(paymentUrl));
+          return;
+        }
         window.location.href = paymentUrl;
         clearCart();
       },
       onError: (error) => {
+        inline?.(null);
         void cancelSuperCoinHoldIfNeeded(orderNumber);
         setPaymentSheetOpen(false);
         console.error("Payment initiation error:", error);
@@ -2874,22 +2877,14 @@ const scBalance = useStoredSuperCoinBalance(user?.clientId, user?.mobile);
           setPayUsingOrder(null);
           window.location.assign("/orders");
         }}
-        onCardMethod={(code) => {
+        onCardMethod={(code, inline) => {
           const ref = payUsingOrder;
           if (!ref) return;
           setSelectedPaymentMethod(code);
-          setPayUsingOrder(null);
-          startBackendPayment(ref, code);
+          if (!inline) setPayUsingOrder(null);
+          startBackendPayment(ref, code, inline);
         }}
-        onFallbackToOtherMethods={(code) => {
-          const ref = payUsingOrder;
-          if (!ref) return;
-          const fallback =
-            code ?? paymentMethods.find((m) => !isUpiPaymentMethod(m.code))?.code;
-          if (fallback) setSelectedPaymentMethod(fallback);
-          setPayUsingOrder(null);
-          startBackendPayment(ref, fallback);
-        }}
+        showOtherMethods
       />
 
       {/* Redeemed → 3·2·1 → payment (cosmetic; always continues) */}
