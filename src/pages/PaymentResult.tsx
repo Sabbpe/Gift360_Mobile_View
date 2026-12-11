@@ -375,7 +375,7 @@ export default function PaymentResult() {
       if (statusLower === "success") {
         status = "success";
         message = "Your payment has been processed successfully!";
-      } else if (statusLower === "failure") {
+      } else if (statusLower === "failure" || statusLower === "failed") {
         status = "error";
         message = "Payment could not be processed. Please try again.";
       } else if (statusLower === "usercancelled") {
@@ -575,6 +575,12 @@ export default function PaymentResult() {
         const orderStatus = order.status?.toUpperCase();
         if (orderStatus === "PAID" || orderStatus === "FAILED") {
           setVerifiedReturn({ token: returnToken, status: orderStatus === "PAID" ? "success" : "error" });
+          const url = new URL(window.location.href);
+          if (url.searchParams.get("status")?.toLowerCase() === "pending" &&
+              url.searchParams.get("txnid") === returnToken) {
+            url.searchParams.set("status", orderStatus === "PAID" ? "SUCCESS" : "FAILED");
+            window.history.replaceState(window.history.state, "", url);
+          }
           return;
         }
       } catch {
