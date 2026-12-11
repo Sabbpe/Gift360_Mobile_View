@@ -1,4 +1,4 @@
-import { fireEvent, render, screen } from "@testing-library/react";
+import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { afterEach, expect, it, vi } from "vitest";
 import PayUsingSheet from "@/components/PayUsingSheet";
 import type { PaymentMethodFee } from "@/api/brandsApi";
@@ -18,10 +18,10 @@ afterEach(() => {
 });
 
 it.each([
-  ["DC", "Debit Card", 1.5, "PAID", "Payment successful"],
-  ["CC", "Credit Card", 2.5, "FAILED", "Payment failed"],
+  ["DC", "Debit Card", 1.5, "PAID"],
+  ["CC", "Credit Card", 2.5, "FAILED"],
 ])(
-  "shows the verified result for %s in the originating sheet", async (code, label, feeValue, status, heading) => {
+  "handles the verified result for %s in the originating sheet", async (code, label, feeValue, status) => {
   vi.stubEnv("VITE_CARD_ENTRY_PREVIEW", "true");
   vi.mocked(fetchOrderDetails).mockResolvedValue({
     status,
@@ -32,8 +32,11 @@ it.each([
   });
   const props = {
     open: true, orderNumber: "fixture", cashAmount: 100,
-    methods: [{ code, label, feeType: "FLAT", feeValue } as PaymentMethodFee],
-    onClose: () => {}, onLeavePending: () => {}, onPaid: () => {}, onCardMethod: start,
+    methods: [
+      { code, label, feeType: "FLAT", feeValue },
+      { code: "NB", label: "Net Banking", feeType: "FLAT", feeValue: 30 },
+    ] as PaymentMethodFee[],
+    onClose: vi.fn(), onLeavePending: vi.fn(), onPaid: () => {}, onCardMethod: start,
   };
   const { unmount } = render(<PayUsingSheet {...props} />);
   fireEvent.click(screen.getByRole("button", { name: new RegExp(label) }));
@@ -58,15 +61,22 @@ it.each([
   expect(start).toHaveBeenCalledExactlyOnceWith(code, expect.any(Function));
   expect(openTab).not.toHaveBeenCalled();
   expect(redirectCardPayment).toHaveBeenCalledWith("https://checkout.example.test/fixture",
-    expect.objectContaining({ orderNumber: "fixture", methods: props.methods }));
+    expect.objectContaining({ orderNumber: "fixture", methods: props.methods, cardMethodCode: code }));
   unmount();
   render(<PayUsingSheet {...props} restoredCardPayment />);
   expect(screen.getByRole("dialog", { name: "Pay using" })).toBeInTheDocument();
-  expect(screen.getByRole("heading", { name: "Confirming your payment" })).toBeInTheDocument();
-  expect(screen.getByText("Payment still pending")).toBeInTheDocument();
-  expect(await screen.findByRole("heading", { name: heading })).toBeInTheDocument();
+  const selectedCard = screen.getByRole("button", { name: new RegExp(label) });
+  expect(selectedCard.nextElementSibling).toContainElement(screen.getByText("Payment processing"));
+  expect(screen.getByRole("button", { name: /Net Banking/ })).toBeInTheDocument();
+  expect(screen.queryByRole("dialog", { name: "Payment processing" })).toBeNull();
+  if (status === "PAID") {
+    expect(await screen.findByText("Payment success")).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "View vouchers" }));
+    expect(props.onLeavePending).toHaveBeenCalledWith("fixture");
+  } else {
+    await waitFor(() => expect(props.onClose).toHaveBeenCalledOnce());
+  }
   expect(fetchOrderDetails).toHaveBeenCalledWith("fixture");
-  fireEvent.click(screen.getByRole("button", { name: "Back", exact: true }));
   expect(screen.getByRole("dialog", { name: "Pay using" })).toBeInTheDocument();
   expect(screen.getByRole("button", { name: new RegExp(label) })).toBeDisabled();
 });

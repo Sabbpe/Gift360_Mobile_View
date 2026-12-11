@@ -7,6 +7,7 @@ export interface CardPaymentSnapshot {
   cashAmount: number;
   amountLabel?: string;
   methods: PaymentMethodFee[];
+  cardMethodCode?: string;
 }
 
 export function redirectCardPayment(hostedUrl: string, checkout: CardPaymentSnapshot) {

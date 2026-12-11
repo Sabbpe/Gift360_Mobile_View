@@ -38,6 +38,7 @@ interface PayUsingSheetProps {
   onCardMethod: (code: string, inline?: (url: URL | null, hostedUrl?: string) => void) => void;
   showOtherMethods?: boolean;
   restoredCardPayment?: boolean;
+  cardMethodCode?: string;
 }
 
 const money = (value: number): string => `₹${value.toFixed(2)}`;
@@ -62,6 +63,7 @@ export default function PayUsingSheet({
   onCardMethod,
   showOtherMethods,
   restoredCardPayment = false,
+  cardMethodCode,
 }: PayUsingSheetProps) {
   const nativeIos = isNativeIos();
   const installed = useInstalledUpiApps({ enabled: nativeIos });
@@ -213,7 +215,7 @@ export default function PayUsingSheet({
       setCardLaunching(false);
       try {
         if (!hostedUrl) throw new Error("Unavailable checkout");
-        redirectCardPayment(hostedUrl, { orderNumber, cashAmount, methods, amountLabel });
+        redirectCardPayment(hostedUrl, { orderNumber, cashAmount, methods, amountLabel, cardMethodCode: code });
       } catch {
         setCardLaunchError("Secure card checkout could not open. Please try again.");
       }
@@ -267,13 +269,14 @@ export default function PayUsingSheet({
             </p>
           </div>
 
-          <fieldset disabled={restoredCardPayment} className="space-y-5 px-5 pb-7 pt-5">
+          <div className="space-y-5 px-5 pb-7 pt-5">
             {launchError && (
               <p className="rounded-xl border border-red-200 bg-red-50 px-3 py-2 text-[11px] font-medium text-red-700">
                 {launchError}
               </p>
             )}
 
+            <fieldset disabled={cardStatusOpen} className="min-w-0">
             <section className="space-y-2">
               <div className="flex items-center justify-between">
                 <p className="text-[12px] font-bold uppercase tracking-wide text-[#6B7280]">UPI apps</p>
@@ -358,6 +361,7 @@ export default function PayUsingSheet({
                 </div>
               )}
             </section>
+            </fieldset>
 
             {cardMethods.length > 0 && (
               <section className="space-y-2">
@@ -367,17 +371,23 @@ export default function PayUsingSheet({
                 {cardMethods.map((method) => {
                   const fee = computeMethodFee(method, cashAmount);
                   const code = method.code.trim().toUpperCase();
+                  const statusForCard = cardStatusOpen && code ===
+                    (cardCheckout?.code ?? cardMethodCode ?? cardMethods[0]?.code.trim().toUpperCase());
                   return (
-                    <div key={method.code} className="grid gap-2">
+                    <div key={method.code} className={statusForCard
+                      ? "overflow-hidden rounded-2xl border border-violet-300 bg-white shadow-sm"
+                      : "grid gap-2"}>
                     <button
                       type="button"
-                      disabled={!!cardCheckout}
-                      aria-expanded={code === "DC" || code === "CC" ? cardCheckout?.code === code : undefined}
+                      disabled={!!cardCheckout || cardStatusOpen}
+                      aria-expanded={code === "DC" || code === "CC" ? statusForCard || cardCheckout?.code === code : undefined}
                       onClick={() => handleCardTypeSelect(method.code)}
-                      className="flex w-full items-center gap-3 rounded-2xl border border-[#E2D9FF] bg-white px-3 py-3 text-left shadow-sm active:scale-[0.99]"
+                      className={`flex w-full items-center gap-3 px-3 py-3 text-left ${statusForCard
+                        ? "bg-violet-50"
+                        : "rounded-2xl border border-[#E2D9FF] bg-white shadow-sm active:scale-[0.99]"}`}
                     >
                       <span className="grid h-9 w-9 shrink-0 place-items-center rounded-full bg-[#F7F2FF] text-[#5B2B99]">
-                        <CreditCard className="h-4 w-4" />
+                        <CreditCard className="h-4 w-4" aria-hidden="true" />
                       </span>
                       <span className="min-w-0 flex-1">
                         <span className="block text-[13px] font-bold text-[#3B1E78]">
@@ -391,7 +401,9 @@ export default function PayUsingSheet({
                         {total(fee)}
                       </span>
                     </button>
-                    {cardCheckout?.code === code && (
+                    {statusForCard ? (
+                      <CardPaymentStatus orderNumber={orderNumber} onFailed={pageClose} onViewOrders={handleLeave} />
+                    ) : cardCheckout?.code === code && (
                       <div className="grid gap-2 rounded-2xl border border-violet-200 bg-violet-50 p-3">
                         <div className="flex items-center justify-between text-xs text-violet-900">
                           <span className="font-semibold">Enter card details</span>
@@ -440,7 +452,6 @@ export default function PayUsingSheet({
                           </div>
                         ) : cardCheckout.url ? <InlineCardCheckout url={cardCheckout.url}
                           onComplete={() => {
-                            setCardCheckout(undefined);
                             setCardStatusOpen(true);
                           }} /> : cardCheckout.hostedUrl ? (
                             <div>
@@ -460,7 +471,7 @@ export default function PayUsingSheet({
               </section>
             )}
 
-            {showOtherMethods && (
+            {showOtherMethods && !cardStatusOpen && (
               <button
                 type="button"
                 disabled={!!cardCheckout}
@@ -474,7 +485,7 @@ export default function PayUsingSheet({
             <p className="text-center text-[10px] leading-snug text-gray-400">
               UPI is processed by our UPI gateway. Cards / NetBanking are processed by Easebuzz.
             </p>
-          </fieldset>
+          </div>
         </div>
       </div>
 
@@ -502,12 +513,6 @@ export default function PayUsingSheet({
         onClose={() => setCardTypeOpen(false)}
         onSelect={handleCardTypeSelect}
       />
-      {cardStatusOpen && <CardPaymentStatus orderNumber={orderNumber}
-        onBack={() => setCardStatusOpen(false)}
-        onViewOrders={() => {
-          setCardStatusOpen(false);
-          handleLeave();
-        }} />}
     </>
   );
 }

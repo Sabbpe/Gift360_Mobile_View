@@ -1,6 +1,7 @@
 ﻿import { useEffect, useState, type ReactNode } from "react";
 import { fetchOrderDetails } from "@/api/orderApi";
-import PaymentProcessingModal from "@/components/PaymentProcessingModal";
+import { useRef } from "react";
+import { ArrowRight, Check, Loader2 } from "lucide-react";
 import { decrypt } from "@/utils/encryption";
 import { clearCardPaymentReturn, readCardPaymentReturn } from "@/lib/cardPaymentReturn";
 
@@ -36,12 +37,17 @@ export function CardPaymentReturn({ fallback, onReturn }: {
   return checking ? <p role="status" className="p-6 text-center text-violet-800">Restoring your checkout…</p> : fallback;
 }
 
-export default function CardPaymentStatus({ orderNumber, onBack, onViewOrders }: {
+export default function CardPaymentStatus({ orderNumber, onFailed, onViewOrders }: {
   orderNumber: string;
-  onBack: () => void;
+  onFailed: () => void;
   onViewOrders: () => void;
 }) {
   const [phase, setPhase] = useState<"confirming" | "paid" | "failed">("confirming");
+  const statusPanel = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    statusPanel.current?.parentElement?.scrollIntoView?.({ block: "center" });
+  }, [phase]);
 
   useEffect(() => {
     let active = true;
@@ -82,15 +88,32 @@ export default function CardPaymentStatus({ orderNumber, onBack, onViewOrders }:
     };
   }, [orderNumber]);
 
-  return <PaymentProcessingModal
-    open
-    phase={phase}
-    pendingPrompt={phase === "confirming"}
-    onCheckStatus={() => undefined}
-    onKeepWaiting={() => undefined}
-    onRequestClose={onBack}
-    onLeave={onBack}
-    onBack={onBack}
-    onViewOrders={onViewOrders}
-  />;
+  useEffect(() => {
+    if (phase === "failed") onFailed();
+  }, [phase, onFailed]);
+
+  if (phase === "failed") return null;
+  return (
+    <div ref={statusPanel} className="grid gap-3 border-t border-violet-100 px-3 pb-3 pt-2.5">
+      <div role="status" className="flex items-center gap-2 text-sm font-semibold text-violet-950">
+        {phase === "paid" ? (
+          <span className="grid h-7 w-7 shrink-0 place-items-center rounded-full bg-emerald-50 text-emerald-700">
+            <Check className="h-4 w-4" aria-hidden="true" />
+          </span>
+        ) : (
+          <span className="grid h-7 w-7 shrink-0 place-items-center rounded-full bg-violet-50 text-violet-700">
+            <Loader2 className="h-4 w-4 motion-safe:animate-spin" aria-hidden="true" />
+          </span>
+        )}
+        <span>{phase === "paid" ? "Payment success" : "Payment processing"}</span>
+      </div>
+      {phase === "paid" && (
+        <button type="button" onClick={onViewOrders}
+          className="flex h-11 w-full items-center justify-center gap-2 rounded-xl bg-violet-600 px-4 text-sm font-semibold text-white hover:bg-violet-700 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-violet-600">
+          View vouchers
+          <ArrowRight className="h-4 w-4" aria-hidden="true" />
+        </button>
+      )}
+    </div>
+  );
 }
