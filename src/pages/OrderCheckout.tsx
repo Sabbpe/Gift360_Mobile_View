@@ -707,7 +707,7 @@ export default function OrderCheckout() {
   const initiateEasebuzz = async (
     methodCode: string | undefined,
     prep: { selectedWalletUsage: boolean; walletDeduction: number; finalPayable: number },
-    inline?: (url: URL | null) => void
+    inline?: (url: URL | null, hostedUrl?: string) => void
   ) => {
     const response = await initiateRetryPayment(
       orderNumber,
@@ -731,7 +731,7 @@ export default function OrderCheckout() {
       gateway: "sabbpe",
     });
     if (inline) {
-      inline(inlineCardCheckoutUrl(paymentUrl));
+      inline(inlineCardCheckoutUrl(paymentUrl), paymentUrl);
       return;
     }
     window.location.href = paymentUrl;
@@ -779,7 +779,7 @@ export default function OrderCheckout() {
   };
 
   // The chooser already ran preparePayment, so pay the chosen card method directly.
-  const handleCardMethod = async (code: string, inline?: (url: URL | null) => void) => {
+  const handleCardMethod = async (code: string, inline?: (url: URL | null, hostedUrl?: string) => void) => {
     if (!inline) setPayUsingOrder(null);
     const prep = lastPrepRef.current;
     if (!prep) {

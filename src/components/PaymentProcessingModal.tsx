@@ -22,6 +22,7 @@ interface Props {
   onKeepWaiting: () => void;
   onLeave: () => void;
   onViewOrders: () => void;
+  onBack?: () => void;
   onOtherMethods?: () => void;
   onRequestClose: () => void;
 }
@@ -47,6 +48,7 @@ export default function PaymentProcessingModal({
   onKeepWaiting,
   onLeave,
   onViewOrders,
+  onBack,
   onOtherMethods,
   onRequestClose,
 }: Props) {
@@ -89,11 +91,13 @@ export default function PaymentProcessingModal({
           >
             <X className="h-4 w-4" />
           </button>
-          <p className="text-[11px] font-semibold uppercase tracking-[0.14em] text-white/70">
+          {!onBack && <p className="text-[11px] font-semibold uppercase tracking-[0.14em] text-white/70">
             {paid ? "Payment done" : failed ? "Payment not completed" : "Payment in progress"}
-          </p>
+          </p>}
           <h2 className="mt-0.5 text-[18px] font-bold leading-tight">
-            {paid ? "Payment successful" : failed ? "Payment failed" : "Confirming your payment"}
+            {onBack
+              ? (paid ? "Payment success" : failed ? "Payment failed" : "Payment processing")
+              : (paid ? "Payment successful" : failed ? "Payment failed" : "Confirming your payment")}
           </h2>
           {amountLabel && (
             <p className="mt-1 text-[12px] font-medium text-white/85">{amountLabel}</p>
@@ -158,12 +162,12 @@ export default function PaymentProcessingModal({
               <div className="mx-auto grid h-14 w-14 place-items-center rounded-full bg-amber-50 text-amber-600">
                 <Clock3 className="h-7 w-7" />
               </div>
-              <p className="mt-3 text-sm font-bold text-gray-900">Payment still pending</p>
-              <p className="mt-1 text-xs leading-snug text-gray-500">
+              {!onBack && <p className="mt-3 text-sm font-bold text-gray-900">Payment still pending</p>}
+              {!onBack && <p className="mt-1 text-xs leading-snug text-gray-500">
                 We haven't received the gateway confirmation yet. If the money was debited, your order
                 will update automatically — you can leave this screen safely.
-              </p>
-              <div className="mt-5 space-y-2">
+              </p>}
+              {!onBack && <div className="mt-5 space-y-2">
                 <button
                   type="button"
                   onClick={onCheckStatus}
@@ -187,24 +191,24 @@ export default function PaymentProcessingModal({
                 >
                   Leave for now — I'll check My Orders
                 </button>
-              </div>
+              </div>}
             </div>
           )}
 
           {paid && (
             <div className="text-center">
               <CheckCircle2 className="mx-auto h-14 w-14 text-emerald-600" />
-              <p className="mt-3 text-sm font-bold text-gray-900">Payment received</p>
-              <p className="mt-1 text-xs text-gray-500">
+              {!onBack && <p className="mt-3 text-sm font-bold text-gray-900">Payment received</p>}
+              {!onBack && <p className="mt-1 text-xs text-gray-500">
                 Your vouchers are being issued. You can track them in My Orders.
-              </p>
-              <button
+              </p>}
+              {!onBack && <button
                 type="button"
                 onClick={onViewOrders}
                 className="mt-5 h-11 w-full rounded-xl bg-[linear-gradient(90deg,#9747FF,#5B2B99)] text-sm font-bold text-white active:scale-[0.98]"
               >
                 View my vouchers
-              </button>
+              </button>}
             </div>
           )}
 
@@ -213,11 +217,11 @@ export default function PaymentProcessingModal({
               <div className="mx-auto grid h-14 w-14 place-items-center rounded-full bg-red-50 text-red-600">
                 <X className="h-7 w-7" />
               </div>
-              <p className="mt-3 text-sm font-bold text-gray-900">Payment not completed</p>
-              <p className="mt-1 text-xs leading-snug text-gray-500">
+              {!onBack && <p className="mt-3 text-sm font-bold text-gray-900">Payment not completed</p>}
+              {!onBack && <p className="mt-1 text-xs leading-snug text-gray-500">
                 {error ?? "The gateway did not confirm this payment. If money was debited, it will be refunded automatically."}
-              </p>
-              <div className="mt-5 space-y-2">
+              </p>}
+              {!onBack && <div className="mt-5 space-y-2">
                 {onOtherMethods && (
                   <button
                     type="button"
@@ -243,7 +247,19 @@ export default function PaymentProcessingModal({
                 >
                   Close
                 </button>
-              </div>
+              </div>}
+            </div>
+          )}
+          {onBack && (
+            <div className="mt-5 space-y-2">
+              <button type="button" onClick={onViewOrders}
+                className="h-11 w-full rounded-xl bg-[linear-gradient(90deg,#9747FF,#5B2B99)] text-sm font-bold text-white active:scale-[0.98]">
+                View vouchers
+              </button>
+              <button type="button" onClick={onBack}
+                className="h-11 w-full rounded-xl border border-[#E2D9FF] text-xs font-bold text-[#5B2B99]">
+                Back
+              </button>
             </div>
           )}
         </div>

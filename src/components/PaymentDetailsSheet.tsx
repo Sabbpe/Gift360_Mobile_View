@@ -583,7 +583,7 @@ const scBalance = useStoredSuperCoinBalance(user?.clientId, user?.mobile);
     return response.orderNumber;
   };
 
-  const startBackendPayment = (orderNumber: string, methodCode?: string, inline?: (url: URL | null) => void) => {
+  const startBackendPayment = (orderNumber: string, methodCode?: string, inline?: (url: URL | null, hostedUrl?: string) => void) => {
     backendPaymentMutation.mutate(
       {
         orderNumber,
@@ -616,7 +616,7 @@ const scBalance = useStoredSuperCoinBalance(user?.clientId, user?.mobile);
           // local reference (same as Cart before redirecting).
           scHoldContextRef.current = null;
           if (inline) {
-            inline(inlineCardCheckoutUrl(paymentUrl));
+            inline(inlineCardCheckoutUrl(paymentUrl), paymentUrl);
             return;
           }
           try {
