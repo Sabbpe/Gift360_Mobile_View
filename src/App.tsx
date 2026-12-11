@@ -1,5 +1,8 @@
 import { Switch, Route, Router as WouterRouter, useLocation, Redirect } from "wouter";
 import { lazy, Suspense, useState, useEffect } from "react";
+import PayUsingSheet from "@/components/PayUsingSheet";
+import { CardPaymentReturn } from "@/components/CardPaymentStatus";
+import type { CardPaymentSnapshot } from "@/lib/cardPaymentReturn";
 import { Toaster } from "./components/ui/toaster";
 import CheckoutGateDialog from "./components/CheckoutGateDialog";
 import { TooltipProvider } from "./components/ui/tooltip";
@@ -32,7 +35,6 @@ const VoucherDetails = lazy(() => import("./pages/VoucherDetails"));
 const Cart = lazy(() => import("./pages/Cart"));
 const NotFound = lazy(() => import("./pages/not-found"));
 const BrandDetailsPage = lazy(() => import("./pages/BrandDetailsPage"));
-import { CardPaymentReturn } from "@/components/CardPaymentStatus";
 const PaymentResult = lazy(() => import("./pages/PaymentResult"));
 const Orders = lazy(() => import("./pages/Orders"));
 const MyOrders = lazy(() => import("./pages/MyOrders"));
@@ -68,7 +70,8 @@ const NO_RETURN_PREFIXES = [
 
 function AppRoutes() {
   const market = useCatalogueMarket();
-  const [location] = useLocation();
+  const [location, navigate] = useLocation();
+  const [restoredCardPayment, setRestoredCardPayment] = useState<CardPaymentSnapshot>();
   const { isAuthenticated } = useAuthContext();
   const [onboardingComplete, setOnboardingComplete] = useState(
     () => localStorage.getItem(ONBOARDING_KEY) === "true"
@@ -118,6 +121,7 @@ function AppRoutes() {
   // }
 
   return (
+    <>
     <Switch>
       <Route path="/" component={market !== "IN" ? Brands : Home} />
       <Route path="/distributor" component={DistributorLandingPage} />
@@ -137,7 +141,10 @@ function AppRoutes() {
       <Route path="/voucher/:id" component={market !== "IN" ? Brands : VoucherDetails} />
       <Route path="/cart" component={Cart} />
       <Route path="/payment-result">
-        <CardPaymentReturn fallback={<PaymentResult />} />
+        <CardPaymentReturn fallback={<PaymentResult />} onReturn={({ returnPath, ...checkout }) => {
+          setRestoredCardPayment(checkout);
+          navigate(returnPath, { replace: true });
+        }} />
       </Route>
       <Route path="/orders" component={Orders} />
       <Route path="/my-orders" component={MyOrders} />
@@ -163,6 +170,21 @@ function AppRoutes() {
       <Route path="/admin" component={AdminDashboard} />
       <Route component={NotFound} />
     </Switch>
+    {restoredCardPayment && (
+      <PayUsingSheet {...restoredCardPayment} open restoredCardPayment
+        onClose={() => setRestoredCardPayment(undefined)}
+        onCardMethod={() => undefined}
+        onPaid={() => {
+          setRestoredCardPayment(undefined);
+          navigate("/orders");
+        }}
+        onLeavePending={() => {
+          setRestoredCardPayment(undefined);
+          navigate("/orders");
+        }}
+      />
+    )}
+    </>
   );
 }
 

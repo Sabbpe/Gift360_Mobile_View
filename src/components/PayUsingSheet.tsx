@@ -19,7 +19,8 @@ import UpiQrCode from "@/components/UpiQrCode";
 import PaymentProcessingModal from "@/components/PaymentProcessingModal";
 import CardTypeSheet from "@/components/CardTypeSheet";
 import InlineCardCheckout from "@/components/InlineCardCheckout";
-import CardPaymentStatus, { cardPaymentPopupOrderKey } from "@/components/CardPaymentStatus";
+import CardPaymentStatus from "@/components/CardPaymentStatus";
+import { redirectCardPayment } from "@/lib/cardPaymentReturn";
 import { Input } from "@/components/ui/input";
 
 interface PayUsingSheetProps {
@@ -36,6 +37,7 @@ interface PayUsingSheetProps {
   /** NetBanking / Debit / Credit -> Easebuzz (UPI is never sent there). */
   onCardMethod: (code: string, inline?: (url: URL | null, hostedUrl?: string) => void) => void;
   showOtherMethods?: boolean;
+  restoredCardPayment?: boolean;
 }
 
 const money = (value: number): string => `₹${value.toFixed(2)}`;
@@ -59,6 +61,7 @@ export default function PayUsingSheet({
   onPaid,
   onCardMethod,
   showOtherMethods,
+  restoredCardPayment = false,
 }: PayUsingSheetProps) {
   const nativeIos = isNativeIos();
   const installed = useInstalledUpiApps({ enabled: nativeIos });
@@ -73,7 +76,7 @@ export default function PayUsingSheet({
   const [qrValue, setQrValue] = useState<string | null>(null);
   const [launchError, setLaunchError] = useState<string | null>(null);
   const [cardTypeOpen, setCardTypeOpen] = useState(false);
-  const [cardStatusOpen, setCardStatusOpen] = useState(false);
+  const [cardStatusOpen, setCardStatusOpen] = useState(restoredCardPayment);
   const [cardLaunching, setCardLaunching] = useState(false);
   const [cardLaunchError, setCardLaunchError] = useState("");
   const [cardCheckout, setCardCheckout] = useState<{ code: string; url?: URL | null; hostedUrl?: string }>();
@@ -205,23 +208,13 @@ export default function PayUsingSheet({
   const launchHostedCard = (code: string, existingHostedUrl?: string) => {
     if (cardLaunching) return;
     setCardLaunchError("");
-    const gateway = window.open("about:blank", "_blank");
-    if (!gateway) {
-      setCardLaunchError("Allow pop-ups for Gift360 to open secure card checkout.");
-      return;
-    }
-    gateway.opener = null;
     setCardLaunching(true);
     const openHostedUrl = (hostedUrl?: string) => {
       setCardLaunching(false);
       try {
-        const url = new URL(hostedUrl ?? "");
-        if (url.protocol !== "https:" || gateway.closed) throw new Error("Unavailable checkout");
-        gateway.sessionStorage.setItem(cardPaymentPopupOrderKey, orderNumber);
-        gateway.location.replace(url.href);
-        setCardStatusOpen(true);
+        if (!hostedUrl) throw new Error("Unavailable checkout");
+        redirectCardPayment(hostedUrl, { orderNumber, cashAmount, methods, amountLabel });
       } catch {
-        gateway.close();
         setCardLaunchError("Secure card checkout could not open. Please try again.");
       }
     };
@@ -274,7 +267,7 @@ export default function PayUsingSheet({
             </p>
           </div>
 
-          <div className="space-y-5 px-5 pb-7 pt-5">
+          <fieldset disabled={restoredCardPayment} className="space-y-5 px-5 pb-7 pt-5">
             {launchError && (
               <p className="rounded-xl border border-red-200 bg-red-50 px-3 py-2 text-[11px] font-medium text-red-700">
                 {launchError}
@@ -481,7 +474,7 @@ export default function PayUsingSheet({
             <p className="text-center text-[10px] leading-snug text-gray-400">
               UPI is processed by our UPI gateway. Cards / NetBanking are processed by Easebuzz.
             </p>
-          </div>
+          </fieldset>
         </div>
       </div>
 

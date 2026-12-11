@@ -3,8 +3,10 @@ import { afterEach, expect, it, vi } from "vitest";
 import PayUsingSheet from "@/components/PayUsingSheet";
 import type { PaymentMethodFee } from "@/api/brandsApi";
 import { fetchOrderDetails } from "@/api/orderApi";
+import { redirectCardPayment } from "@/lib/cardPaymentReturn";
 
 vi.mock("@/api/orderApi", () => ({ fetchOrderDetails: vi.fn() }));
+vi.mock("@/lib/cardPaymentReturn", () => ({ redirectCardPayment: vi.fn() }));
 
 vi.mock("@/hooks/useUpiIntentPayment", () => ({
   useUpiIntentPayment: () => ({ phase: "idle", stop: () => {} }),
@@ -24,20 +26,16 @@ it.each([
   vi.mocked(fetchOrderDetails).mockResolvedValue({
     status,
   } as Awaited<ReturnType<typeof fetchOrderDetails>>);
-  const gateway = {
-    opener: window,
-    closed: false,
-    sessionStorage: { setItem: vi.fn() },
-    location: { replace: vi.fn() },
-    close: vi.fn(),
-  };
-  vi.spyOn(window, "open").mockReturnValue(gateway as unknown as Window);
+  const openTab = vi.spyOn(window, "open");
   const start = vi.fn((_code: string, receive?: (url: URL | null, hostedUrl?: string) => void) => {
     receive?.(null, "https://checkout.example.test/fixture");
   });
-  render(<PayUsingSheet open orderNumber="fixture" cashAmount={100}
-    methods={[{ code, label, feeType: "FLAT", feeValue } as PaymentMethodFee]}
-    onClose={() => {}} onLeavePending={() => {}} onPaid={() => {}} onCardMethod={start} />);
+  const props = {
+    open: true, orderNumber: "fixture", cashAmount: 100,
+    methods: [{ code, label, feeType: "FLAT", feeValue } as PaymentMethodFee],
+    onClose: () => {}, onLeavePending: () => {}, onPaid: () => {}, onCardMethod: start,
+  };
+  const { unmount } = render(<PayUsingSheet {...props} />);
   fireEvent.click(screen.getByRole("button", { name: new RegExp(label) }));
   const number = screen.getByLabelText("Card number") as HTMLInputElement;
   fireEvent.change(number, { target: { value: "0000" } });
@@ -58,14 +56,19 @@ it.each([
   fireEvent.click(screen.getByRole("button", { name: `Pay ₹${(100 + feeValue).toFixed(2)}` }));
   expect(screen.queryByTitle("Secure card details")).toBeNull();
   expect(start).toHaveBeenCalledExactlyOnceWith(code, expect.any(Function));
-  expect(gateway.location.replace).toHaveBeenCalledWith("https://checkout.example.test/fixture");
+  expect(openTab).not.toHaveBeenCalled();
+  expect(redirectCardPayment).toHaveBeenCalledWith("https://checkout.example.test/fixture",
+    expect.objectContaining({ orderNumber: "fixture", methods: props.methods }));
+  unmount();
+  render(<PayUsingSheet {...props} restoredCardPayment />);
   expect(screen.getByRole("dialog", { name: "Pay using" })).toBeInTheDocument();
   expect(screen.getByRole("heading", { name: "Confirming your payment" })).toBeInTheDocument();
   expect(screen.getByText("Payment still pending")).toBeInTheDocument();
   expect(await screen.findByRole("heading", { name: heading })).toBeInTheDocument();
   expect(fetchOrderDetails).toHaveBeenCalledWith("fixture");
   fireEvent.click(screen.getByRole("button", { name: "Back", exact: true }));
-  expect(screen.getByLabelText("Card number")).toBeInTheDocument();
+  expect(screen.getByRole("dialog", { name: "Pay using" })).toBeInTheDocument();
+  expect(screen.getByRole("button", { name: new RegExp(label) })).toBeDisabled();
 });
 
 it.each([[" dc ", "Debit Card", "DC"], ["CC", "Credit Card", "CC"]])(

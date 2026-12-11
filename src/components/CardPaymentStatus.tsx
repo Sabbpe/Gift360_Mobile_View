@@ -2,21 +2,17 @@
 import { fetchOrderDetails } from "@/api/orderApi";
 import PaymentProcessingModal from "@/components/PaymentProcessingModal";
 import { decrypt } from "@/utils/encryption";
+import { clearCardPaymentReturn, readCardPaymentReturn } from "@/lib/cardPaymentReturn";
 
-export const cardPaymentPopupOrderKey = "gift360.cardPaymentPopupOrder";
-
-export function CardPaymentReturn({ fallback }: { fallback: ReactNode }) {
-  const [popupOrder] = useState(() => {
-    try {
-      return sessionStorage.getItem(cardPaymentPopupOrderKey);
-    } catch {
-      return null;
-    }
-  });
-  const [checking, setChecking] = useState(Boolean(popupOrder));
+export function CardPaymentReturn({ fallback, onReturn }: {
+  fallback: ReactNode;
+  onReturn: (checkout: NonNullable<ReturnType<typeof readCardPaymentReturn>>) => void;
+}) {
+  const [checkout] = useState(readCardPaymentReturn);
+  const [checking, setChecking] = useState(Boolean(checkout));
 
   useEffect(() => {
-    if (!popupOrder) return;
+    if (!checkout) return;
     let active = true;
     const params = new URLSearchParams(window.location.search);
     const token = (params.get("txnid") ?? params.get("txnId") ?? "").trim().replace(/ /g, "+");
@@ -24,9 +20,9 @@ export function CardPaymentReturn({ fallback }: { fallback: ReactNode }) {
       try {
         const reference = token ? await decrypt(token) : "";
         if (!active) return;
-        if (reference?.includes("|") && reference.split("|")[0]?.trim() === popupOrder) {
-          sessionStorage.removeItem(cardPaymentPopupOrderKey);
-          window.close();
+        if (reference?.includes("|") && reference.split("|")[0]?.trim() === checkout.orderNumber) {
+          clearCardPaymentReturn();
+          onReturn(checkout);
           return;
         }
       } catch {
@@ -35,9 +31,9 @@ export function CardPaymentReturn({ fallback }: { fallback: ReactNode }) {
       if (active) setChecking(false);
     })();
     return () => { active = false; };
-  }, [popupOrder]);
+  }, [checkout, onReturn]);
 
-  return checking ? <p role="status" className="p-6 text-center text-violet-800">Return to the Gift360 payment tab to view your status.</p> : fallback;
+  return checking ? <p role="status" className="p-6 text-center text-violet-800">Restoring your checkout…</p> : fallback;
 }
 
 export default function CardPaymentStatus({ orderNumber, onBack, onViewOrders }: {
