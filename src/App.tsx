@@ -32,7 +32,6 @@ const VoucherDetails = lazy(() => import("./pages/VoucherDetails"));
 const Cart = lazy(() => import("./pages/Cart"));
 const NotFound = lazy(() => import("./pages/not-found"));
 const BrandDetailsPage = lazy(() => import("./pages/BrandDetailsPage"));
-import { CardPaymentReturn } from "@/components/CardPaymentStatus";
 const PaymentResult = lazy(() => import("./pages/PaymentResult"));
 const Orders = lazy(() => import("./pages/Orders"));
 const MyOrders = lazy(() => import("./pages/MyOrders"));
@@ -136,9 +135,7 @@ function AppRoutes() {
       <Route path="/offers" component={market !== "IN" ? Brands : Offers} />
       <Route path="/voucher/:id" component={market !== "IN" ? Brands : VoucherDetails} />
       <Route path="/cart" component={Cart} />
-      <Route path="/payment-result">
-        <CardPaymentReturn fallback={<PaymentResult />} />
-      </Route>
+      <Route path="/payment-result" component={PaymentResult} />
       <Route path="/orders" component={Orders} />
       <Route path="/my-orders" component={MyOrders} />
       <Route path="/my-orders/:orderNumber/checkout" component={OrderCheckout} />

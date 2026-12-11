@@ -54,7 +54,7 @@ export default function InlineCardCheckout({ url, onComplete }: { url: URL; onCo
         try {
           const result = frame.current?.contentWindow?.location;
           if (result?.origin === window.location.origin && /^\/payment-result\/?$/.test(result.pathname)) {
-            onComplete();
+            window.location.assign(result.href);
           }
         } catch {
           // Provider and bank pages are cross-origin.

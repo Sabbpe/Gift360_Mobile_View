@@ -315,7 +315,7 @@ const validateOrder = (orderNumber: string, totalAmount: number, choice: "EASEBU
   );
 };
 
-const initiateBackendPaymentNow = (orderNumber: string, methodCode?: string, inline?: (url: URL | null, hostedUrl?: string) => void) => {
+const initiateBackendPaymentNow = (orderNumber: string, methodCode?: string, inline?: (url: URL | null) => void) => {
   backendPaymentMutation.mutate(
     {
       orderNumber,
@@ -344,7 +344,7 @@ const initiateBackendPaymentNow = (orderNumber: string, methodCode?: string, inl
       }
 
       if (inline) {
-        inline(inlineCardCheckoutUrl(paymentUrl), paymentUrl);
+        inline(inlineCardCheckoutUrl(paymentUrl));
         return;
       }
       window.location.href = paymentUrl;

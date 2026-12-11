@@ -19,7 +19,6 @@ import UpiQrCode from "@/components/UpiQrCode";
 import PaymentProcessingModal from "@/components/PaymentProcessingModal";
 import CardTypeSheet from "@/components/CardTypeSheet";
 import InlineCardCheckout from "@/components/InlineCardCheckout";
-import CardPaymentStatus, { cardPaymentPopupOrderKey } from "@/components/CardPaymentStatus";
 import { Input } from "@/components/ui/input";
 
 interface PayUsingSheetProps {
@@ -34,7 +33,7 @@ interface PayUsingSheetProps {
   onLeavePending: (orderNumber: string) => void;
   onPaid: (orderNumber: string) => void;
   /** NetBanking / Debit / Credit -> Easebuzz (UPI is never sent there). */
-  onCardMethod: (code: string, inline?: (url: URL | null, hostedUrl?: string) => void) => void;
+  onCardMethod: (code: string, inline?: (url: URL | null) => void) => void;
   showOtherMethods?: boolean;
 }
 
@@ -73,9 +72,6 @@ export default function PayUsingSheet({
   const [qrValue, setQrValue] = useState<string | null>(null);
   const [launchError, setLaunchError] = useState<string | null>(null);
   const [cardTypeOpen, setCardTypeOpen] = useState(false);
-  const [cardStatusOpen, setCardStatusOpen] = useState(false);
-  const [cardLaunching, setCardLaunching] = useState(false);
-  const [cardLaunchError, setCardLaunchError] = useState("");
   const [cardCheckout, setCardCheckout] = useState<{ code: string; url?: URL | null; previewSubmitted?: boolean }>();
   const previewSetting = import.meta.env.VITE_CARD_ENTRY_PREVIEW;
   const cardPreview = previewSetting === undefined ? import.meta.env.DEV : previewSetting === "true";
@@ -191,7 +187,6 @@ export default function PayUsingSheet({
     setCardTypeOpen(false);
     const code = selectedCode.trim().toUpperCase();
     if (code === "DC" || code === "CC") {
-      setCardLaunchError("");
       setCardCheckout({ code });
       if (!cardPreview) {
         onCardMethod(code, url => setCardCheckout(current => current?.code === code ? { code, url } : current));
@@ -199,31 +194,6 @@ export default function PayUsingSheet({
       return;
     }
     onCardMethod(code);
-  };
-
-  const launchHostedCard = (code: string) => {
-    if (cardLaunching) return;
-    setCardLaunchError("");
-    const gateway = window.open("about:blank", "_blank");
-    if (!gateway) {
-      setCardLaunchError("Allow pop-ups for Gift360 to open secure card checkout.");
-      return;
-    }
-    gateway.opener = null;
-    setCardLaunching(true);
-    onCardMethod(code, (_inlineUrl, hostedUrl) => {
-      setCardLaunching(false);
-      try {
-        const url = new URL(hostedUrl ?? "");
-        if (url.protocol !== "https:" || gateway.closed) throw new Error("Unavailable checkout");
-        gateway.sessionStorage.setItem(cardPaymentPopupOrderKey, orderNumber);
-        gateway.location.replace(url.href);
-        setCardStatusOpen(true);
-      } catch {
-        gateway.close();
-        setCardLaunchError("Secure card checkout could not open. Please try again.");
-      }
-    });
   };
 
   if (!open) return null;
@@ -438,18 +408,14 @@ export default function PayUsingSheet({
                                 }}
                                 className="h-10 rounded-xl border-violet-200 bg-white" />
                             </label>
-                            <button type="button" disabled={cardLaunching} className="col-span-2 rounded-xl bg-violet-600 px-4 py-3 text-sm font-semibold text-white hover:bg-violet-700 disabled:opacity-60"
-                              onClick={() => launchHostedCard(code)}>Pay {total(fee)}</button>
-                            {cardLaunchError && <p role="alert" className="col-span-2 text-red-800">{cardLaunchError}</p>}
+                            <button type="button" className="col-span-2 rounded-xl bg-violet-600 px-4 py-3 text-sm font-semibold text-white hover:bg-violet-700"
+                              onClick={() => onCardMethod(code)}>Pay {total(fee)}</button>
                             {cardCheckout.previewSubmitted && (
                               <p role="status" className="col-span-2 text-violet-800">Preview only. No payment was sent.</p>
                             )}
                           </div>
                         ) : cardCheckout.url ? <InlineCardCheckout url={cardCheckout.url}
-                          onComplete={() => {
-                            setCardCheckout(undefined);
-                            setCardStatusOpen(true);
-                          }} /> : cardCheckout.url === null
+                          onComplete={() => onLeavePending(orderNumber)} /> : cardCheckout.url === null
                           ? <p role="alert" className="text-sm text-red-800">Card checkout is unavailable.</p>
                           : <p role="status" className="text-sm text-violet-900">Opening secure card checkout…</p>}
                       </div>
@@ -502,12 +468,6 @@ export default function PayUsingSheet({
         onClose={() => setCardTypeOpen(false)}
         onSelect={handleCardTypeSelect}
       />
-      {cardStatusOpen && <CardPaymentStatus orderNumber={orderNumber}
-        onBack={() => setCardStatusOpen(false)}
-        onViewOrders={() => {
-          setCardStatusOpen(false);
-          handleLeave();
-        }} />}
     </>
   );
 }

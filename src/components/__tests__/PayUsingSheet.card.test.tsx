@@ -7,25 +7,12 @@ vi.mock("@/hooks/useUpiIntentPayment", () => ({
   useUpiIntentPayment: () => ({ phase: "idle", stop: () => {} }),
 }));
 
-afterEach(() => {
-  vi.unstubAllEnvs();
-  vi.restoreAllMocks();
-});
+afterEach(() => vi.unstubAllEnvs());
 
 it.each([["DC", "Debit Card", 1.5], ["CC", "Credit Card", 2.5]])(
   "formats %s preview fields and starts hosted checkout only on Pay", (code, label, feeValue) => {
   vi.stubEnv("VITE_CARD_ENTRY_PREVIEW", "true");
-  const gateway = {
-    opener: window,
-    closed: false,
-    sessionStorage: { setItem: vi.fn() },
-    location: { replace: vi.fn() },
-    close: vi.fn(),
-  };
-  vi.spyOn(window, "open").mockReturnValue(gateway as unknown as Window);
-  const start = vi.fn((_code: string, receive?: (url: URL | null, hostedUrl?: string) => void) => {
-    receive?.(null, "https://checkout.example.test/fixture");
-  });
+  const start = vi.fn();
   render(<PayUsingSheet open orderNumber="fixture" cashAmount={100}
     methods={[{ code, label, feeType: "FLAT", feeValue } as PaymentMethodFee]}
     onClose={() => {}} onLeavePending={() => {}} onPaid={() => {}} onCardMethod={start} />);
@@ -48,12 +35,7 @@ it.each([["DC", "Debit Card", 1.5], ["CC", "Credit Card", 2.5]])(
   expect(start).not.toHaveBeenCalled();
   fireEvent.click(screen.getByRole("button", { name: `Pay ₹${(100 + feeValue).toFixed(2)}` }));
   expect(screen.queryByTitle("Secure card details")).toBeNull();
-  expect(start).toHaveBeenCalledExactlyOnceWith(code, expect.any(Function));
-  expect(gateway.location.replace).toHaveBeenCalledWith("https://checkout.example.test/fixture");
-  expect(screen.getByRole("dialog", { name: "Pay using" })).toBeInTheDocument();
-  expect(screen.getByRole("heading", { name: "Payment processing" })).toBeInTheDocument();
-  fireEvent.click(screen.getByRole("button", { name: "Back", exact: true }));
-  expect(screen.getByLabelText("Card number")).toBeInTheDocument();
+  expect(start).toHaveBeenCalledExactlyOnceWith(code);
 });
 
 it.each([[" dc ", "Debit Card", "DC"], ["CC", "Credit Card", "CC"]])(
