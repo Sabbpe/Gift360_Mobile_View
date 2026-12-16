@@ -1,6 +1,8 @@
 import { useEffect, useRef, useState } from "react";
 
-const hosts = new Set(["pay.easebuzz.in", "testpay.easebuzz.in", "hyd-pay.easebuzz.in"]);
+const hosts = new Set(import.meta.env.MODE === "production"
+  ? ["pay.easebuzz.in", "hyd-pay.easebuzz.in"]
+  : ["testpay.easebuzz.in"]);
 
 export function inlineCardCheckoutUrl(paymentUrl: string): URL | null {
   try {
