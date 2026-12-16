@@ -133,17 +133,17 @@ export const apiBrands = [
       {
         title: "Locate a Pizza Hut restaurant near you.",
         image:
-          "http://cards.vdwebapi.com/media/uploads/products/redeemsteps/PizzaHut/1.jpg",
+          "https://cards.vdwebapi.com/media/uploads/products/redeemsteps/PizzaHut/1.jpg",
       },
       {
         title: "Notify cashier...",
         image:
-          "http://cards.vdwebapi.com/media/uploads/products/redeemsteps/PizzaHut/2.jpg",
+          "https://cards.vdwebapi.com/media/uploads/products/redeemsteps/PizzaHut/2.jpg",
       },
       {
         title: "Place your order...",
         image:
-          "http://cards.vdwebapi.com/media/uploads/products/redeemsteps/PizzaHut/3.jpg",
+          "https://cards.vdwebapi.com/media/uploads/products/redeemsteps/PizzaHut/3.jpg",
       },
     ],
   },

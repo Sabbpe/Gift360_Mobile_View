@@ -1,9 +1,12 @@
 import { defineConfig } from "vite";
 import react from "@vitejs/plugin-react-swc";
+import { checkoutSecurity } from "./webSecurity";
+import { thirdPartyNotices } from "./thirdPartyNotices";
 import path from "path";
 export default defineConfig({
   appType: "spa",
-  plugins: [react()],
+  plugins: [checkoutSecurity(), react(), thirdPartyNotices()],
+  esbuild: { legalComments: "eof" },
   resolve: {
     alias: {
       "@": path.resolve(__dirname, "src"),
