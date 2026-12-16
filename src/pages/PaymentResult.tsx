@@ -17,6 +17,7 @@ import { CheckCircle2, XCircle, Clock, Loader2 } from "lucide-react";
 import { decrypt } from "@/utils/encryption";
 import { fetchOrderDetails } from "@/api/orderApi";
 import { resumeSession } from "@/api/sessionResumeApi";
+import { recoverCard, type RecoveredCard } from "@/lib/cardPaymentReturn";
 import { useAuthContext } from "@/contexts/AuthContext";
 import type { AuthUser } from "@/types/auth";
 import type { GiftcardOrderDetailsResponse } from "@/types/order";
@@ -306,13 +307,16 @@ function SuccessView({
   );
 }
 
-export default function PaymentResult() {
+export default function PaymentResult({ onCardReturn }: { onCardReturn: (card: RecoveredCard) => void }) {
   const [, setLocation] = useLocation();
   const searchParams = useSearch();
   const { addNotification } = useNotification();
   const { setUser } = useAuthContext();
 
   const [loading, setLoading] = useState(true);
+  const [checkingMethod, setCheckingMethod] = useState(true);
+  const cardReturnRef = useRef(onCardReturn);
+  cardReturnRef.current = onCardReturn;
   const [decryptedOrderNumber, setDecryptedOrderNumber] = useState<string>("");
   const [orderDetails, setOrderDetails] = useState<GiftcardOrderDetailsResponse | null>(null);
   const [orderDetailsLoading, setOrderDetailsLoading] = useState(false);
@@ -517,10 +521,15 @@ export default function PaymentResult() {
   }, [calloutReward?.quizStartExpiresAt]);
   */
 
-  // Decrypt transaction ID and extract the order number (read-only).
+  // A gateway can return to a different origin/tab with no sessionStorage
+  // snapshot. Recover only the method from the matching authenticated order.
   useEffect(() => {
+    let active = true;
     const decryptTransactionId = async () => {
-      if (!paymentData.encryptedTransactionId) return;
+      if (!paymentData.encryptedTransactionId) {
+        setCheckingMethod(false);
+        return;
+      }
       try {
         const normalizedTxnId = (paymentData.encryptedTransactionId || "").trim().replace(/ /g, "+");
         const decrypted = await decrypt(normalizedTxnId);
@@ -532,15 +541,30 @@ export default function PaymentResult() {
         if (!orderNumber) {
           throw new Error("Empty order number after decryption");
         }
+        await resumePromiseRef.current;
+        if (!active) return;
+        const details = await fetchOrderDetails(orderNumber).catch(() => null);
+        if (!active) return;
+        const card = details && recoverCard(orderNumber, details);
+        if (card) {
+          cardReturnRef.current(card);
+          return;
+        }
+        if (details?.orderNumber === orderNumber) setOrderDetails(details);
         setDecryptedOrderNumber(orderNumber);
+        setCheckingMethod(false);
         console.log("✅ Order Number:", orderNumber);
       } catch (error) {
         console.error("❌ Decryption failed:", error);
-        setDecryptedOrderNumber("");
+        if (active) {
+          setDecryptedOrderNumber("");
+          setCheckingMethod(false);
+        }
       }
     };
 
     decryptTransactionId();
+    return () => { active = false; };
   }, [paymentData.encryptedTransactionId]);
 
   // Initial loading spinner
@@ -605,7 +629,7 @@ export default function PaymentResult() {
   // Read-only success handling: notify + analytics + load order details once.
   // No order-status update, no coupons fetch, no reservation confirm/release.
   useEffect(() => {
-    if (loading || paymentStatus !== "success" || !decryptedOrderNumber) return;
+    if (loading || checkingMethod || paymentStatus !== "success" || !decryptedOrderNumber) return;
 
     sessionStorage.setItem("justReturnedFromPayment", "true");
 
@@ -634,10 +658,10 @@ export default function PaymentResult() {
           /* ignore — read-only fallback */
         }
       }
-      await loadOrderDetails(decryptedOrderNumber);
+      if (!orderDetails || orderDetails.status?.toUpperCase() !== "PAID") await loadOrderDetails(decryptedOrderNumber);
     })();
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [loading, paymentStatus, decryptedOrderNumber]);
+  }, [loading, checkingMethod, paymentStatus, decryptedOrderNumber]);
 
   // Quiet re-read of the order (no loading flicker) for late-credited rewards.
   const refreshOrderQuiet = useCallback(() => {
@@ -704,6 +728,8 @@ export default function PaymentResult() {
       : paymentStatus === "pending"
       ? "PENDING"
       : "FAILED";
+
+  if (checkingMethod) return <p role="status" className="p-6 text-center text-violet-800">Restoring your checkout…</p>;
 
   if (!loading && paymentStatus === "success") {
     return (
