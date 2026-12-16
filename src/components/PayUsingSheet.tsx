@@ -4,7 +4,7 @@
 //   NetBanking / Debit / Credit                              -> Easebuzz
 // Every row shows the platform fee from the DB fee table. The client never
 // marks a payment as successful: the ProcessingModal only mirrors the backend.
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { ChevronRight, CreditCard, Loader2, QrCode, Smartphone, X } from "lucide-react";
 import { useUpiIntentPayment } from "@/hooks/useUpiIntentPayment";
 import { useInstalledUpiApps } from "@/hooks/useInstalledUpiApps";
@@ -23,7 +23,27 @@ import CardPaymentStatus from "@/components/CardPaymentStatus";
 import { redirectCardPayment } from "@/lib/cardPaymentReturn";
 import { Input } from "@/components/ui/input";
 
+export type PaymentPreference =
+  | { kind: "app"; app: IosUpiApp }
+  | { kind: "qr" | "other" }
+  | { kind: "gateway"; code: string };
+
+export type ValidatedPayment = { orderNumber: string; preference?: PaymentPreference };
+
+const preferenceTitle = "Choose how to pay the balance after SuperCoin redemption";
+
+export function preferenceLabel(choice: PaymentPreference, methods: PaymentMethodFee[]) {
+  switch (choice.kind) {
+    case "app": return choice.app.label;
+    case "other": return "UPI";
+    case "qr": return "UPI QR";
+    case "gateway": return methods.find(m => m.code.trim().toUpperCase() === choice.code)?.label ?? choice.code;
+  }
+}
+
 interface PayUsingSheetProps {
+  onPrefer?: (choice: PaymentPreference) => void;
+  autoStart?: PaymentPreference;
   open: boolean;
   orderNumber: string;
   /** Cash payable before the method fee (used for every fee row). */
@@ -39,6 +59,7 @@ interface PayUsingSheetProps {
   showOtherMethods?: boolean;
   restoredCardPayment?: boolean;
   cardMethodCode?: string;
+  lockCardMethod?: boolean;
 }
 
 const money = (value: number): string => `₹${value.toFixed(2)}`;
@@ -64,6 +85,9 @@ export default function PayUsingSheet({
   showOtherMethods,
   restoredCardPayment = false,
   cardMethodCode,
+  lockCardMethod,
+  onPrefer,
+  autoStart,
 }: PayUsingSheetProps) {
   const nativeIos = isNativeIos();
   const installed = useInstalledUpiApps({ enabled: nativeIos });
@@ -87,11 +111,17 @@ export default function PayUsingSheet({
 
   const upiMethod = methods.find((m) => isUpiPaymentMethod(m.code));
   const upiFee = upiMethod ? computeMethodFee(upiMethod, cashAmount) : null;
+  const locked = !!autoStart || !!(restoredCardPayment && lockCardMethod);
+  const gatewayCode = autoStart?.kind === "gateway" ? autoStart.code : cardMethodCode;
+  const canSwitch = showOtherMethods && !locked;
   const cardMethods = useMemo(
-    () => methods.filter((m) => !isUpiPaymentMethod(m.code)),
-    [methods]
+    () => methods.filter((m) => !isUpiPaymentMethod(m.code) &&
+      (!locked || m.code.trim().toUpperCase() === gatewayCode)),
+    [methods, locked, gatewayCode]
   );
-  const apps: IosUpiApp[] = nativeIos ? installed.apps : [...IOS_UPI_APPS];
+  const apps: IosUpiApp[] = autoStart?.kind === "app" ? [autoStart.app]
+    : nativeIos ? installed.apps : [...IOS_UPI_APPS];
+  const lockedLabel = autoStart ? preferenceLabel(autoStart, methods) : cardMethods[0]?.label;
 
   useEffect(() => {
     if (!open) {
@@ -120,19 +150,20 @@ export default function PayUsingSheet({
   }, [start, cardCheckout]);
 
   const handleApp = async (app: IosUpiApp) => {
+    if (onPrefer) return onPrefer({ kind: "app", app });
     setQrValue(null);
     const response = await beginIntent();
     if (!response) return;
     const url = resolveUpiUrl(response.deeplink, response.hostUrlsForIOS, app.key, isIOS());
     if (!url) {
-      setLaunchError(`We couldn't build a ${app.label} link. Scan the QR code instead.`);
+      setLaunchError(locked ? `Couldn't open ${app.label}. Please retry.` : `We couldn't build a ${app.label} link. Scan the QR code instead.`);
       setProcessingOpen(false);
       return;
     }
     if (nativeIos) {
       const opened = await openUpiUrlNative(url);
       if (!opened) {
-        setLaunchError(`Couldn't open ${app.label}. Try another app or scan the QR code.`);
+        setLaunchError(locked ? `Couldn't open ${app.label}. Please retry.` : `Couldn't open ${app.label}. Try another app or scan the QR code.`);
         setProcessingOpen(false);
       }
     } else {
@@ -141,6 +172,7 @@ export default function PayUsingSheet({
   };
 
   const handleQr = async () => {
+    if (onPrefer) return onPrefer({ kind: "qr" });
     const response = await beginIntent();
     if (!response) return;
     setQrValue(response.deeplink);
@@ -148,6 +180,7 @@ export default function PayUsingSheet({
 
   const handleOtherApps = async () => {
     if (isIOS()) return;
+    if (onPrefer) return onPrefer({ kind: "other" });
     setQrValue(null);
     const response = await beginIntent();
     if (!response) return;
@@ -187,6 +220,7 @@ export default function PayUsingSheet({
   };
 
   const handleFallback = () => {
+    if (!canSwitch) return;
     setProcessingOpen(false);
     setCardTypeOpen(true);
   };
@@ -195,6 +229,8 @@ export default function PayUsingSheet({
     if (cardCheckout) return;
     setCardTypeOpen(false);
     const code = selectedCode.trim().toUpperCase();
+    if (locked && code !== gatewayCode) return;
+    if (onPrefer) return onPrefer({ kind: "gateway", code });
     if (code === "DC" || code === "CC") {
       setCardLaunchError("");
       setCardCheckout({ code });
@@ -215,7 +251,8 @@ export default function PayUsingSheet({
       setCardLaunching(false);
       try {
         if (!hostedUrl) throw new Error("Unavailable checkout");
-        redirectCardPayment(hostedUrl, { orderNumber, cashAmount, methods, amountLabel, cardMethodCode: code });
+        redirectCardPayment(hostedUrl, { orderNumber, cashAmount, methods, amountLabel, cardMethodCode: code,
+          ...(locked ? { lockCardMethod: true } : {}) });
       } catch {
         setCardLaunchError("Secure card checkout could not open. Please try again.");
       }
@@ -224,7 +261,35 @@ export default function PayUsingSheet({
     else onCardMethod(code, (_inlineUrl, hostedUrl) => openHostedUrl(hostedUrl));
   };
 
+  // Only a validated order can resume a choice. Claim it before starting any
+  // async work so rerenders and StrictMode cannot launch it a second time.
+  const launched = useRef<string | null>(null);
+  const [resuming, setResuming] = useState(false);
+  useLayoutEffect(() => {
+    if (!open) {
+      launched.current = null;
+      setResuming(false);
+      return;
+    }
+    if (!autoStart || onPrefer || !orderNumber || launched.current === orderNumber) return;
+    launched.current = orderNumber;
+    if (autoStart.kind === "gateway") {
+      handleCardTypeSelect(autoStart.code);
+      return;
+    }
+    setResuming(true);
+    const request = autoStart.kind === "app" ? handleApp(autoStart.app)
+      : autoStart.kind === "qr" ? handleQr() : handleOtherApps();
+    void request.catch(() => setLaunchError("Could not open UPI. Please try again."))
+      .finally(() => setResuming(false));
+  }, [open, orderNumber, autoStart, onPrefer, handleApp, handleQr, handleOtherApps, handleCardTypeSelect]);
+
   if (!open) return null;
+  if (resuming) return (
+    <div role="status" className="fixed inset-0 z-[300] flex items-center justify-center gap-2 bg-white/95">
+      <Loader2 className="h-5 w-5 animate-spin" /> Starting payment…
+    </div>
+  );
 
   const pageClose = () => {
     stop();
@@ -246,7 +311,7 @@ export default function PayUsingSheet({
         <div
           role="dialog"
           aria-modal="true"
-          aria-label="Pay using"
+          aria-label={onPrefer ? preferenceTitle : "Pay using"}
           className="relative max-h-[92vh] w-[min(100%,480px)] overflow-y-auto rounded-t-[26px] bg-white shadow-[0_-16px_48px_rgba(33,24,74,0.22)] animate-[slide-up-sheet_0.3s_ease-out]"
         >
           <div className="relative bg-[linear-gradient(135deg,#9747FF_0%,#7C3AED_45%,#5B2B99_100%)] px-5 pb-5 pt-4 text-white">
@@ -259,13 +324,15 @@ export default function PayUsingSheet({
               <X className="h-4 w-4" />
             </button>
             <p className="text-[11px] font-semibold uppercase tracking-[0.14em] text-white/70">
-              Pay using
+              {onPrefer ? "SuperCoins + Cash" : locked ? lockedLabel : "Pay using"}
             </p>
             <h2 className="mt-0.5 text-[19px] font-bold leading-tight">
-              {amountLabel ?? money(cashAmount)}
+              {onPrefer ? preferenceTitle : amountLabel ?? money(cashAmount)}
             </h2>
             <p className="mt-1 text-[11px] font-medium text-white/85">
-              Platform fee is added per method. Order {orderNumber}
+              {onPrefer
+                ? `Choose now. After OTP verification, payment starts automatically for ${money(cashAmount)} plus the method fee.`
+                : locked ? `Order ${orderNumber}` : `Platform fee is added per method. Order ${orderNumber}`}
             </p>
           </div>
 
@@ -276,10 +343,11 @@ export default function PayUsingSheet({
               </p>
             )}
 
+            {(!locked || (autoStart && autoStart.kind !== "gateway")) && (
             <fieldset disabled={cardStatusOpen} className="min-w-0">
             <section className="space-y-2">
               <div className="flex items-center justify-between">
-                <p className="text-[12px] font-bold uppercase tracking-wide text-[#6B7280]">UPI apps</p>
+                <p className="text-[12px] font-bold uppercase tracking-wide text-[#6B7280]">{locked ? "UPI" : "UPI apps"}</p>
                 {upiFee != null && (
                   <p className="text-[11px] font-semibold text-[#7C3AED]">
                     UPI fee {money(upiFee)}
@@ -287,7 +355,7 @@ export default function PayUsingSheet({
                 )}
               </div>
 
-              {nativeIos && installed.status === "detecting" ? (
+              {(!locked || autoStart?.kind === "app") && (!locked && nativeIos && installed.status === "detecting" ? (
                 <div className="flex items-center justify-center gap-2 rounded-xl border border-[#E2D9FF] py-4 text-[12px] font-semibold text-[#5B2B99]">
                   <Loader2 className="h-4 w-4 animate-spin" />
                   Detecting UPI apps on this iPhone…
@@ -325,9 +393,9 @@ export default function PayUsingSheet({
                     ? "We couldn't check which UPI apps are installed. Scan the QR below or pay by card."
                     : "No UPI app was found on this iPhone. Scan the QR below or pay by card."}
                 </p>
-              )}
+              ))}
 
-              {!isIOS() && (
+              {!isIOS() && (!locked || autoStart?.kind === "other") && (
                 <button
                   type="button"
                   onClick={() => void handleOtherApps()}
@@ -341,6 +409,7 @@ export default function PayUsingSheet({
                 </button>
               )}
 
+              {(!locked || autoStart?.kind === "qr") && (
               <button
                 type="button"
                 onClick={() => void handleQr()}
@@ -355,6 +424,7 @@ export default function PayUsingSheet({
                 </span>
               </button>
 
+              )}
               {qrValue && !processingOpen && (
                 <div className="flex justify-center pt-1">
                   <UpiQrCode value={qrValue} />
@@ -362,11 +432,12 @@ export default function PayUsingSheet({
               )}
             </section>
             </fieldset>
+            )}
 
             {cardMethods.length > 0 && (
               <section className="space-y-2">
                 <p className="text-[12px] font-bold uppercase tracking-wide text-[#6B7280]">
-                  Cards & NetBanking
+                  {locked ? "Selected method" : "Cards & NetBanking"}
                 </p>
                 {cardMethods.map((method) => {
                   const fee = computeMethodFee(method, cashAmount);
@@ -407,7 +478,7 @@ export default function PayUsingSheet({
                       <div className="grid gap-2 rounded-2xl border border-violet-200 bg-violet-50 p-3">
                         <div className="flex items-center justify-between text-xs text-violet-900">
                           <span className="font-semibold">Enter card details</span>
-                          {(cardPreview || cardCheckout.url !== undefined) && <button type="button" className="underline"
+                          {!locked && (cardPreview || cardCheckout.url !== undefined) && <button type="button" className="underline"
                             onClick={() => setCardCheckout(undefined)}>Change method</button>}
                         </div>
                         {cardPreview ? (
@@ -471,7 +542,7 @@ export default function PayUsingSheet({
               </section>
             )}
 
-            {showOtherMethods && !cardStatusOpen && (
+            {canSwitch && !cardStatusOpen && (
               <button
                 type="button"
                 disabled={!!cardCheckout}
@@ -482,9 +553,9 @@ export default function PayUsingSheet({
               </button>
             )}
 
-            <p className="text-center text-[10px] leading-snug text-gray-400">
+            {!locked && <p className="text-center text-[10px] leading-snug text-gray-400">
               UPI is processed by our UPI gateway. Cards / NetBanking are processed by Easebuzz.
-            </p>
+            </p>}
           </div>
         </div>
       </div>
@@ -494,7 +565,7 @@ export default function PayUsingSheet({
         phase={phase}
         error={error}
         startedAt={startedAt}
-        amountLabel={amountLabel ?? money(cashAmount)}
+        amountLabel={locked ? `${lockedLabel} · ${amountLabel ?? money(cashAmount)}` : amountLabel ?? money(cashAmount)}
         qrValue={qrValue}
         pendingPrompt={pendingPrompt}
         checking={checking}
@@ -502,12 +573,12 @@ export default function PayUsingSheet({
         onKeepWaiting={() => setPendingPrompt(false)}
         onLeave={handleLeave}
         onViewOrders={handleViewOrders}
-        onOtherMethods={showOtherMethods ? handleFallback : undefined}
+        onOtherMethods={canSwitch ? handleFallback : undefined}
         onRequestClose={() => void handleRequestClose()}
       />
 
       <CardTypeSheet
-        open={cardTypeOpen}
+        open={cardTypeOpen && !locked}
         methods={cardMethods}
         cashAmount={cashAmount}
         onClose={() => setCardTypeOpen(false)}

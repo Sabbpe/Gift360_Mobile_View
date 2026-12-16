@@ -1,8 +1,8 @@
 import { Switch, Route, Router as WouterRouter, useLocation, Redirect } from "wouter";
 import { lazy, Suspense, useState, useEffect } from "react";
 import PayUsingSheet from "@/components/PayUsingSheet";
-import { CardPaymentReturn } from "@/components/CardPaymentStatus";
-import type { CardPaymentSnapshot } from "@/lib/cardPaymentReturn";
+import { CardPaymentReturn, RecoveredCardPanel } from "@/components/CardPaymentStatus";
+import type { CardPaymentSnapshot, RecoveredCard } from "@/lib/cardPaymentReturn";
 import { Toaster } from "./components/ui/toaster";
 import CheckoutGateDialog from "./components/CheckoutGateDialog";
 import { TooltipProvider } from "./components/ui/tooltip";
@@ -72,6 +72,7 @@ function AppRoutes() {
   const market = useCatalogueMarket();
   const [location, navigate] = useLocation();
   const [restoredCardPayment, setRestoredCardPayment] = useState<CardPaymentSnapshot>();
+  const [recoveredCard, setRecoveredCard] = useState<RecoveredCard>();
   const { isAuthenticated } = useAuthContext();
   const [onboardingComplete, setOnboardingComplete] = useState(
     () => localStorage.getItem(ONBOARDING_KEY) === "true"
@@ -141,7 +142,10 @@ function AppRoutes() {
       <Route path="/voucher/:id" component={market !== "IN" ? Brands : VoucherDetails} />
       <Route path="/cart" component={Cart} />
       <Route path="/payment-result">
-        <CardPaymentReturn fallback={<PaymentResult />} onReturn={({ returnPath, ...checkout }) => {
+        <CardPaymentReturn fallback={<PaymentResult onCardReturn={card => {
+          setRecoveredCard(card);
+          navigate("/", { replace: true });
+        }} />} onReturn={({ returnPath, ...checkout }) => {
           setRestoredCardPayment(checkout);
           navigate(returnPath, { replace: true });
         }} />
@@ -170,6 +174,13 @@ function AppRoutes() {
       <Route path="/admin" component={AdminDashboard} />
       <Route component={NotFound} />
     </Switch>
+    {recoveredCard && (
+      <RecoveredCardPanel card={recoveredCard} onClose={() => setRecoveredCard(undefined)}
+        onViewOrders={() => {
+          setRecoveredCard(undefined);
+          navigate("/orders");
+        }} />
+    )}
     {restoredCardPayment && (
       <PayUsingSheet {...restoredCardPayment} open restoredCardPayment
         onClose={() => setRestoredCardPayment(undefined)}

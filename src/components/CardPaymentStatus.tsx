@@ -1,7 +1,8 @@
 ﻿import { useEffect, useState, type ReactNode } from "react";
 import { fetchOrderDetails } from "@/api/orderApi";
 import { useRef } from "react";
-import { ArrowRight, Check, Loader2 } from "lucide-react";
+import { ArrowRight, Check, CreditCard, Loader2, X } from "lucide-react";
+import type { RecoveredCard } from "@/lib/cardPaymentReturn";
 import { decrypt } from "@/utils/encryption";
 import { clearCardPaymentReturn, readCardPaymentReturn } from "@/lib/cardPaymentReturn";
 
@@ -35,6 +36,33 @@ export function CardPaymentReturn({ fallback, onReturn }: {
   }, [checkout, onReturn]);
 
   return checking ? <p role="status" className="p-6 text-center text-violet-800">Restoring your checkout…</p> : fallback;
+}
+
+// An external return may have no original sheet or fee quote. Show only the
+// selected card and the same server-verified status as the inline checkout.
+export function RecoveredCardPanel({ card, onClose, onViewOrders }: {
+  card: RecoveredCard;
+  onClose: () => void;
+  onViewOrders: () => void;
+}) {
+  const label = card.code === "DC" ? "Debit Card" : "Credit Card";
+  return (
+    <div className="fixed inset-0 z-[300] flex items-end justify-center bg-black/45 backdrop-blur-sm">
+      <section role="dialog" aria-modal="true" aria-label={label}
+        className="w-[min(100%,480px)] rounded-t-[26px] bg-white p-5 pb-8">
+        <div className="mb-3 flex items-center justify-between text-sm font-semibold text-violet-950">
+          Order {card.orderNumber}
+          <button type="button" aria-label="Close" onClick={onClose} className="p-2"><X size={18} /></button>
+        </div>
+        <div className="overflow-hidden rounded-2xl border border-violet-300">
+          <div className="flex items-center gap-3 bg-violet-50 p-3 text-sm font-bold text-violet-950">
+            <CreditCard size={20} /> {label}
+          </div>
+          <CardPaymentStatus orderNumber={card.orderNumber} onFailed={onClose} onViewOrders={onViewOrders} />
+        </div>
+      </section>
+    </div>
+  );
 }
 
 export default function CardPaymentStatus({ orderNumber, onFailed, onViewOrders }: {

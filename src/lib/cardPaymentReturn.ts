@@ -2,12 +2,22 @@ import type { PaymentMethodFee } from "@/api/brandsApi";
 
 const storageKey = "gift360.cardPaymentReturn";
 
+export type RecoveredCard = { orderNumber: string; code: "DC" | "CC" };
+
+export function recoverCard(orderNumber: string, details: { orderNumber: string; feeMethod?: string | null }): RecoveredCard | null {
+  const code = details.feeMethod?.trim().toUpperCase();
+  return orderNumber && details.orderNumber === orderNumber && (code === "DC" || code === "CC")
+    ? { orderNumber, code }
+    : null;
+}
+
 export interface CardPaymentSnapshot {
   orderNumber: string;
   cashAmount: number;
   amountLabel?: string;
   methods: PaymentMethodFee[];
   cardMethodCode?: string;
+  lockCardMethod?: boolean;
 }
 
 export function redirectCardPayment(hostedUrl: string, checkout: CardPaymentSnapshot) {
