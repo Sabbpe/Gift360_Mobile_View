@@ -19,6 +19,18 @@ try {
   const policy = html.match(/http-equiv="Content-Security-Policy" content="([^"]+)"/)[1];
   assert.doesNotMatch(html, /src\/lib\/analytics\.ts|unsafe-inline|ws:\/\/localhost|vdspbck\.gift360\.io/);
   assert.doesNotMatch(policy, /img-src[^;]*\shttps:(?:\s|;)/);
+  const images = policy.match(/img-src ([^;]+)/)[1].split(/\s+/);
+  assert.ok(!images.some(source => source.includes("*") || source === "https:"));
+  for (const host of ["cdn.brandfetch.io", "images.sabbpe.com", "giftbig.s3.amazonaws.com"]) {
+    assert.ok(images.includes("https://" + host), host);
+  }
+  for (const host of [
+    "d1ssr5uvl3uuv0.cloudfront.net", "static-uat.woohoo.in",
+    "athena-test-customer-assets.s3.ap-south-1.amazonaws.com", "gbdev.s3.amazonaws.com",
+  ]) {
+    assert.equal(images.includes("https://" + host), environment === "uat", host);
+  }
+  assert.ok(!images.includes("https://drive.google.com"));
   assert.match(policy, /style-src[^;]*'sha256-/);
   assert.doesNotMatch(html, /<script(?![^>]*\bsrc=)/);
   if (environment === "production") {

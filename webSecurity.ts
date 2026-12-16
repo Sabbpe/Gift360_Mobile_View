@@ -5,8 +5,9 @@ import { resolve, sep } from "node:path";
 import type { Plugin } from "vite";
 
 const imageHosts = [
+  "cdn.brandfetch.io", "images.sabbpe.com", "giftbig.s3.amazonaws.com",
   "images.gift360.io", "99paisa.s3.ap-south-1.amazonaws.com", "ebz-static.s3.ap-south-1.amazonaws.com",
-  "gbdev.s3.amazonaws.com", "images.unsplash.com", "m.media-amazon.com", "static0.gamerantimages.com",
+  "images.unsplash.com", "m.media-amazon.com", "static0.gamerantimages.com",
   "thebrandhopper.com", "1000logos.net", "assets.entrepreneur.com", "assets.myhubble.money",
   "encrypted-tbn0.gstatic.com", "img.businessoffashion.com", "indiatechdesk.com", "oppositehq.com",
   "picsum.photos", "fastly.picsum.photos", "upload.wikimedia.org", "upload-os-bbs.hoyolab.com",
@@ -34,7 +35,10 @@ function policy(uat: boolean, styles: Set<string>) {
     "media-src 'self' blob: data:", "worker-src 'self' blob:",
     "font-src 'self' data: https://fonts.gstatic.com",
     "img-src 'self' data: blob: " + imageHosts.map(host => "https://" + host).join(" ") +
-      (uat ? " https://vdspbck.sabbpe.com" : " https://vdspbckprod.sabbpe.com"),
+      (uat
+        ? " https://vdspbck.sabbpe.com https://gbdev.s3.amazonaws.com https://d1ssr5uvl3uuv0.cloudfront.net" +
+          " https://static-uat.woohoo.in https://athena-test-customer-assets.s3.ap-south-1.amazonaws.com"
+        : " https://vdspbckprod.sabbpe.com"),
     "style-src 'self' https://fonts.googleapis.com " + [...styles].sort().join(" "),
     "script-src 'self' https://www.clarity.ms https://scripts.clarity.ms https://cdnjs.cloudflare.com https://www.googletagmanager.com https://www.google-analytics.com https://challenges.cloudflare.com https://ebz-static.s3.ap-south-1.amazonaws.com/easecheckout/easebuzz-checkout.js " + atom,
     "frame-src 'self' https://www.youtube.com https://www.youtube-nocookie.com https://paynetz.atomtech.in https://challenges.cloudflare.com " + payments + " " + atom,
