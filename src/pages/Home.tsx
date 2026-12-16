@@ -58,7 +58,7 @@ import superCoinImg from "@/assets/SuperCOin-removebg-preview.png";
 import certfLogo from "@/assets/certf logo.png";
 import { isSuperCoinExcludedById, isSuperCoinExcluded } from "@/lib/supercoin-excluded-brands";
 import { occasionSlug } from "@/lib/occasionSlug";
-import { getImageUrl } from "@/utils/imageUrl";
+import { FALLBACK_IMAGE, getImageUrl } from "@/utils/imageUrl";
 import { fetchBrandVoucherList, fetchTopBrands, fetchPersonalRecommendations, type TopBrandVoucher } from "@/api/brandSearchApi";
 import { useAuthContext } from "@/contexts/AuthContext";
 import { useFetchWallet } from "@/hooks/useFetchWallet";
@@ -71,6 +71,10 @@ type BrandItem = {
   image?: string;
   brandId?: string;
 };
+
+function showBrandFallback({ currentTarget }: React.SyntheticEvent<HTMLImageElement>) {
+  if (currentTarget.getAttribute("src") !== FALLBACK_IMAGE) currentTarget.src = FALLBACK_IMAGE;
+}
 
 function getRecommendedBrandImage(brand: Brand): string | null {
   return getImageUrl(brand);
@@ -383,7 +387,7 @@ function RecommendedList({ onBuy }: { onBuy?: (id: string) => void }) {
               <div className="flex items-start gap-2" style={{ height: 32 }}>
                 <div className="flex-shrink-0" style={{ width: 40, height: 32, borderRadius: 8, background: '#F8FAFC', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
                   {imageSrc ? (
-                    <img loading="lazy" decoding="async" src={imageSrc} alt={brandName} style={{ width: 34, height: 28, objectFit: 'contain' }} />
+                    <img loading="lazy" decoding="async" onError={showBrandFallback} src={imageSrc} alt={brandName} style={{ width: 34, height: 28, objectFit: 'contain' }} />
                   ) : (
                     <div style={{ width: 34, height: 28 }} />
                   )}
@@ -484,7 +488,7 @@ function OccasionPicksSection({
                     <Loader2 className="h-5 w-5 animate-spin text-[#6D28D9]" />
                   ) : image ? (
                     <img loading="lazy" decoding="async"
-                      src={image}
+                      onError={showBrandFallback} src={image}
                       alt={brand.BrandName}
                       className="h-[40px] w-[40px] object-contain"
                     />
@@ -575,7 +579,7 @@ function PersonalPicksSection({
                     <Loader2 className="h-5 w-5 animate-spin text-[#6D28D9]" />
                   ) : image ? (
                     <img loading="lazy" decoding="async"
-                      src={image}
+                      onError={showBrandFallback} src={image}
                       alt={brand.BrandName}
                       className="h-[40px] w-[40px] object-contain"
                     />
@@ -713,7 +717,7 @@ function TopBrandsGrid({
             <Loader2 className="h-5 w-5 animate-spin text-[#6D28D9]" />
           ) : image ? (
             <img loading="lazy" decoding="async"
-              src={image}
+              onError={showBrandFallback} src={image}
               alt={brand.BrandName}
               className="h-[40px] w-[40px] object-contain"
             />
@@ -829,7 +833,7 @@ function RecentlyUsed({ onBuy }: { onBuy?: (brandId: string) => void }) {
             style={{ boxShadow: '0 4px 10px rgba(0,0,0,0.08)', padding: 8, position: 'relative' }}>
             <div className="flex items-start gap-2" style={{ height: 32 }}>
               <div className="flex-shrink-0" style={{ width: 40, height: 32, borderRadius: 8, background: '#F8FAFC', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
-                <img loading="lazy" decoding="async" src={item.image || "/brand-placeholder.png"} alt={item.name} style={{ width: 34, height: 28, objectFit: 'contain' }} />
+                <img loading="lazy" decoding="async" onError={showBrandFallback} src={item.image || "/brand-placeholder.png"} alt={item.name} style={{ width: 34, height: 28, objectFit: 'contain' }} />
               </div>
               <div className="min-w-0" style={{ flex: 1 }}>
                 <span className="text-[12px] font-semibold text-[#111827] truncate block">{item.name}</span>
