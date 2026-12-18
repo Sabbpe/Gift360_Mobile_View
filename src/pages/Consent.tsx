@@ -5,7 +5,7 @@ const cellClass = "border border-gray-300 p-2 align-top";
 
 export default function Consent() {
   return (
-    <LegalDocument title="PART 3 – CONSENT FRAMEWORK">
+    <LegalDocument title="Consent Framework">
       <LegalSection title="1. Principles">
         <LegalParagraph>Consent is free, specific, informed, unconditional and unambiguous, given by a clear affirmative action, and limited to the personal data necessary for the stated purpose. Each purpose has its own consent. Withdrawal is as easy as giving consent. Consent records are kept as evidence.</LegalParagraph>
       </LegalSection>

@@ -2,7 +2,7 @@ import { LegalDocument, LegalList, LegalParagraph, LegalSection } from "@/compon
 
 export default function Terms() {
   return (
-    <LegalDocument title="PART 1 – TERMS OF USE" effectiveDate="18 December 2026">
+    <LegalDocument title="Terms of Use" effectiveDate="18 December 2026">
       <LegalSection title="1. Parties and Acceptance">
         <LegalParagraph>1.1 These Terms of Use (“Terms”) apply to the website www.gift360.io, the Gift360 mobile applications for Android and iOS, and all related services (together the “Platform”).</LegalParagraph>
         <LegalParagraph>1.2 The Platform is owned and operated by One78 SabbPe Technology Solutions India Pvt. Ltd., registered office HSR Layout, Sec 6, Bengaluru, Karnataka, Pin code: 560 102 India, trading as Gift360 (the “Company”, “we”, “us”).</LegalParagraph>

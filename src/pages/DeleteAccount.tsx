@@ -4,7 +4,7 @@ const cellClass = "border border-gray-300 p-2 align-top text-gray-700";
 
 export default function DeleteAccount() {
   return (
-    <LegalDocument title="PART 4 – ACCOUNT DELETION POLICY">
+    <LegalDocument title="Account Deletion Policy">
       <LegalSection title="1. How to Request Deletion">
         <LegalList>
           <li>In the app (Android and iOS): Settings → Account → Delete Account.</li>
