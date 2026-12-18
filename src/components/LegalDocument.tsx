@@ -19,9 +19,6 @@ export function LegalDocument({ title, effectiveDate, children }: LegalDocumentP
         <article className="rounded-lg bg-white p-6 shadow-lg sm:p-8">
           <h1 className="mb-2 text-3xl font-bold">{title}</h1>
           {effectiveDate && <p className="mb-6 text-sm text-gray-600">Effective date: {effectiveDate}</p>}
-          <p className="mb-6 rounded-md border-l-4 border-amber-500 bg-amber-50 p-3 text-sm text-gray-700">
-            Draft for review by Indian counsel before publication.
-          </p>
           <div className="prose max-w-none space-y-6">{children}</div>
         </article>
       </div>

@@ -15,12 +15,15 @@ export default function Footer() {
           </div>
 
           {/* LINKS - FIXED: Responsive text and spacing */}
-          <div className="flex items-center gap-4 sm:gap-6 text-xs sm:text-sm text-muted-foreground">
+          <div className="flex flex-wrap items-center justify-center gap-4 sm:gap-6 text-xs sm:text-sm text-muted-foreground">
             <Link href="/privacy" className="hover:underline hover:text-foreground transition-colors">
               Privacy Policy
             </Link>
             <Link href="/terms" className="hover:underline hover:text-foreground transition-colors">
               Terms of Use
+            </Link>
+            <Link href="/consent" className="hover:underline hover:text-foreground transition-colors">
+              Consent Framework
             </Link>
             <Link href="/delete-account" className="hover:underline hover:text-foreground transition-colors">
               Account Deletion
