@@ -5,7 +5,7 @@ const cellClass = "border border-gray-300 p-2 align-top";
 
 export default function Privacy() {
   return (
-    <LegalDocument title="PART 2 – PRIVACY POLICY" effectiveDate="18 December 2026">
+    <LegalDocument title="Privacy Policy" effectiveDate="18 December 2026">
       <LegalSection title="1. Who We Are and Scope">
         <LegalParagraph>1.1 This Privacy Policy explains how One78 SabbPe Technology Solutions India Pvt. Ltd., trading as Gift360, processes personal data through the website and the Android and iOS apps.</LegalParagraph>
         <LegalParagraph>1.2 For the Digital Personal Data Protection Act, 2023 (“DPDP Act”) the Company is the Data Fiduciary and you are the Data Principal. This Policy also serves as the privacy policy required by the IT Act 2000 and the SPDI Rules 2011.</LegalParagraph>
