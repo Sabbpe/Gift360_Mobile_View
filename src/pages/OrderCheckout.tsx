@@ -1277,6 +1277,7 @@ export default function OrderCheckout() {
 
       {superCoinIdentity && (
         <SuperCoinOTPModal
+          checkoutMethod={activePaymentMethod?.code ?? selectedPaymentMethod}
           open={superCoinOTPModalOpen}
           onClose={() => setSuperCoinOTPModalOpen(false)}
           onAuthorized={(context) => {

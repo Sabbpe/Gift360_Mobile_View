@@ -153,8 +153,10 @@ export const fetchSuperCoinBalance = async (
   }
 };
 
-export const initSuperCoinHold = (payload: SuperCoinTransactionalPayload) =>
-  postSuperCoin<SuperCoinInitHoldResponse>("/initHold", payload);
+export const initSuperCoinHold = (payload: SuperCoinTransactionalPayload, method?: string) =>
+  postSuperCoin<SuperCoinInitHoldResponse>(method
+    ? "/initHold?checkoutMethod=" + encodeURIComponent(method)
+    : "/initHold", payload);
 
 export const authorizeSuperCoinHold = (payload: Pick<SuperCoinTransactionalPayload, "identity" | "merchantWalletId" | "merchantTransactionId" | "otp">) =>
   postSuperCoin<SuperCoinAuthorizeHoldResponse>("/authorizeHold", payload);

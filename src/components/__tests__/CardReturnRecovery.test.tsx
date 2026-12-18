@@ -23,6 +23,13 @@ vi.mock("@/lib/analytics", () => ({ trackEvent: vi.fn() }));
 
 afterEach(() => { cleanup(); vi.clearAllMocks(); });
 
+it("waits for a paid order even on a successful return URL", async () => {
+  readOrder.mockResolvedValue({ orderNumber: "fixture", feeMethod: "UPI", status: "PENDING" });
+  render(<PaymentResult onCardReturn={vi.fn()} />);
+  await screen.findByText("Waiting for payment confirmation.", {}, { timeout: 4000 });
+  expect(screen.queryByText(/payment successful/i)).toBeNull();
+});
+
 it.each([["DC", "Debit Card"], ["CC", "Credit Card"]])("recovers the %s panel without a saved checkout", async (feeMethod, label) => {
   const viewOrders = vi.fn();
   function Return() {

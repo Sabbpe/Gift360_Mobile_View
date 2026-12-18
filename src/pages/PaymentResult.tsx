@@ -526,6 +526,8 @@ export default function PaymentResult({ onCardReturn }: { onCardReturn: (card: R
   useEffect(() => {
     let active = true;
     const decryptTransactionId = async () => {
+      setCheckingMethod(true);
+      setDecryptedOrderNumber("");
       if (!paymentData.encryptedTransactionId) {
         setCheckingMethod(false);
         return;
@@ -575,18 +577,18 @@ export default function PaymentResult({ onCardReturn }: { onCardReturn: (card: R
 
   const [verifiedReturn, setVerifiedReturn] = useState<{ token: string; status: "success" | "error" }>();
   const returnToken = paymentData.encryptedTransactionId;
-  const verifiedStatus = paymentData.status === "pending" && verifiedReturn?.token === returnToken
+  const verifiedStatus = verifiedReturn?.token === returnToken
     ? verifiedReturn.status
     : undefined;
-  const paymentStatus = verifiedStatus ?? paymentData.status;
+  const paymentStatus = verifiedStatus ?? (paymentData.status === "success" ? "pending" : paymentData.status);
   const paymentMessage = verifiedStatus === "success"
     ? "Your payment has been processed successfully!"
     : verifiedStatus === "error"
       ? "Payment could not be processed. Please try again."
-      : paymentData.message;
+      : paymentStatus === "pending" ? "Waiting for payment confirmation." : paymentData.message;
 
   useEffect(() => {
-    if (paymentData.status !== "pending" || !returnToken || !decryptedOrderNumber) return;
+    if (paymentData.status === "error" || !returnToken || !decryptedOrderNumber || checkingMethod) return;
 
     let cancelled = false;
     let timer: number | undefined;
@@ -596,8 +598,8 @@ export default function PaymentResult({ onCardReturn }: { onCardReturn: (card: R
       try {
         const order = await fetchOrderDetails(decryptedOrderNumber);
         if (cancelled) return;
-        const orderStatus = order.status?.toUpperCase();
-        if (orderStatus === "PAID" || orderStatus === "FAILED") {
+        const orderStatus = order.orderNumber === decryptedOrderNumber ? order.status?.toUpperCase() : undefined;
+        if (orderStatus === "PAID" || orderStatus === "FAILED" || orderStatus === "TAMPERED") {
           setVerifiedReturn({ token: returnToken, status: orderStatus === "PAID" ? "success" : "error" });
           const url = new URL(window.location.href);
           if (url.searchParams.get("status")?.toLowerCase() === "pending" &&
@@ -625,7 +627,7 @@ export default function PaymentResult({ onCardReturn }: { onCardReturn: (card: R
       cancelled = true;
       window.clearTimeout(timer);
     };
-  }, [paymentData.status, returnToken, decryptedOrderNumber]);
+  }, [paymentData.status, returnToken, decryptedOrderNumber, checkingMethod]);
   // Read-only success handling: notify + analytics + load order details once.
   // No order-status update, no coupons fetch, no reservation confirm/release.
   useEffect(() => {

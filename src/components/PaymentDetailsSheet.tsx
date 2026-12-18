@@ -127,7 +127,7 @@ export default function PaymentDetailsSheet({
   const [showSuccess, setShowSuccess] = useState(false);
   const [isProcessing, setIsProcessing] = useState(false);
   const { user } = useAuthContext();
-  const { addToCart, clearCart } = useCart(user?.clientId);
+  const { addToCart } = useCart(user?.clientId);
   const [, navigate] = useLocation();
   const { toast } = useToast();
 
@@ -620,11 +620,6 @@ const scBalance = useStoredSuperCoinBalance(user?.clientId, user?.mobile);
           if (inline) {
             inline(inlineCardCheckoutUrl(paymentUrl), paymentUrl);
             return;
-          }
-          try {
-            clearCart();
-          } catch (e) {
-            console.warn("Failed to clear cart before redirect", e);
           }
           window.location.href = paymentUrl;
         },
@@ -1959,6 +1954,7 @@ const scBalance = useStoredSuperCoinBalance(user?.clientId, user?.mobile);
         {/* ---------------------------------------------------------------- */}
         {superCoinIdentity && (
           <SuperCoinOTPModal
+          checkoutMethod={preferredPayment?.kind === "gateway" ? preferredPayment.code : preferredPayment ? "UPI" : activePaymentMethod?.code ?? selectedPaymentMethod}
             open={scOTPModalOpen}
             onClose={() => {
               setScOTPModalOpen(false);
