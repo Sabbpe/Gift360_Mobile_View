@@ -283,7 +283,7 @@ function IndiaCart() {
     isError: cartError,
     updateQuantity,
     removeFromCart,
-    clearCart,
+    refetch: refreshCart,
     generateOrderRequest,
   } = useCart(user?.clientId);
   const createOrderMutation = useCreateOrder();
@@ -1649,10 +1649,10 @@ const scBalance = useStoredSuperCoinBalance(user?.clientId, user?.mobile);
         });
         return;
       }
-      // Done: stop the "release hold on leaving" safety nets, empty the cart, show the order.
+      // The backend consumed only this order's purchased cart rows.
       paymentInFlightRef.current = true;
       await cancelSuperCoinHoldIfNeeded(orderContext.orderNumber);
-      clearCart();
+      void refreshCart();
       try { sessionStorage.setItem("justReturnedFromPayment", "true"); } catch {}
       setLocation("/orders");
     } catch (error) {
@@ -1884,7 +1884,6 @@ const scBalance = useStoredSuperCoinBalance(user?.clientId, user?.mobile);
           return;
         }
         window.location.href = paymentUrl;
-        clearCart();
       },
       onError: (error) => {
         inline?.(null);
@@ -1994,7 +1993,6 @@ const scBalance = useStoredSuperCoinBalance(user?.clientId, user?.mobile);
               gateway: "atom",
             });
             new window.AtomPaynetz(options, import.meta.env.VITE_PAYMENT_ENV);
-            clearCart();
           } catch (error) {
             void cancelSuperCoinHoldIfNeeded(orderNumber);
             setPaymentSheetOpen(false);
@@ -2120,7 +2118,6 @@ const scBalance = useStoredSuperCoinBalance(user?.clientId, user?.mobile);
           gateway: "easebuzz",
         });
         window.location.href = paymentUrl;
-        clearCart();
       },
       onError: (error) => {
         void cancelSuperCoinHoldIfNeeded(orderNumber);
@@ -2931,6 +2928,7 @@ const scBalance = useStoredSuperCoinBalance(user?.clientId, user?.mobile);
 
       {superCoinIdentity && (
         <SuperCoinOTPModal
+          checkoutMethod={preferredPayment?.kind === "gateway" ? preferredPayment.code : preferredPayment ? "UPI" : activePaymentMethod?.code ?? selectedPaymentMethod}
           open={superCoinOTPModalOpen}
           onClose={() => {
             setSuperCoinOTPModalOpen(false);

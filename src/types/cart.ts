@@ -42,6 +42,7 @@ export interface OrderRequest {
     paymentMethod?: "NORMAL" | "SUPERCOIN";
   };
   items: {
+    sourceCartItemId?: string;
     brandId: string;
     quantity: number;
     unitValue: number;

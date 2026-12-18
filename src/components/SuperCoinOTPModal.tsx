@@ -37,6 +37,7 @@ type SuperCoinOTPModalProps = {
   identity: SuperCoinIdentity;
   merchantWalletId: string;
   orderNumber: string;
+  checkoutMethod?: string;
   displayName: string;
   preloadedBalance: number;
   maxRedeemable: number;
@@ -51,6 +52,7 @@ export default function SuperCoinOTPModal({
   identity,
   merchantWalletId,
   orderNumber,
+  checkoutMethod,
   displayName,
   preloadedBalance,
   maxRedeemable,
@@ -203,7 +205,7 @@ export default function SuperCoinOTPModal({
         amount: coinAmount,
         displayName,
         stampExpiry: Date.now() + 15 * 60 * 1000,
-      });
+      }, checkoutMethod);
       const resolvedTransactionId = (response as any)?.merchantTransactionId
         || response?.transactionId
         || txnId;
@@ -244,7 +246,7 @@ export default function SuperCoinOTPModal({
     } finally {
       setIsLoading(false);
     }
-  }, [identity, merchantWalletId, orderNumber, coinAmount, displayName]);
+  }, [identity, merchantWalletId, orderNumber, coinAmount, displayName, checkoutMethod]);
 
   const handleVerifyOTP = useCallback(async () => {
     if (!otp.trim() || otp.length < 6) {
