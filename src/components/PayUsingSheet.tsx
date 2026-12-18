@@ -527,7 +527,7 @@ export default function PayUsingSheet({
                                 className="h-10 rounded-xl border-violet-200 bg-white" />
                             </label>
                             <button type="button" disabled={cardLaunching} className="col-span-2 rounded-xl bg-violet-600 px-4 py-3 text-sm font-semibold text-white hover:bg-violet-700 disabled:opacity-60"
-                              onClick={() => launchHostedCard(code)}>Pay {total(fee)}</button>
+                              onClick={() => launchHostedCard(code)}>Pay{" "}<CanvasText value={total(fee) ?? ""} /></button>
                             {cardLaunchError && <p role="alert" className="col-span-2 text-red-800">{cardLaunchError}</p>}
                           </div>
                         ) : cardCheckout.url ? <InlineCardCheckout url={cardCheckout.url}
@@ -537,7 +537,7 @@ export default function PayUsingSheet({
                             <div>
                               <button type="button" disabled={cardLaunching}
                                 className="w-full rounded-xl bg-violet-600 px-4 py-3 text-sm font-semibold text-white disabled:opacity-60"
-                                onClick={() => launchHostedCard(code, cardCheckout.hostedUrl)}>Pay {total(fee)}</button>
+                                onClick={() => launchHostedCard(code, cardCheckout.hostedUrl)}>Pay{" "}<CanvasText value={total(fee) ?? ""} /></button>
                               {cardLaunchError && <p role="alert" className="mt-2 text-sm text-red-800">{cardLaunchError}</p>}
                             </div>
                           ) : cardCheckout.url === null
