@@ -11,7 +11,7 @@ export default function Footer() {
           {/* BRAND - FIXED: Responsive sizing */}
           <div className="flex items-center gap-4 sm:gap-6 text-xs sm:text-sm text-muted-foreground">
             <Gift className="h-4 w-4 sm:h-5 sm:w-5" />
-            <span>© 2024 One78 SabbPe Technology Solutions India Pvt. Ltd</span>
+            <span className="max-w-xl text-center md:text-left">Gift360 is a brand of One78 SabbPe Technology Solutions India Pvt. Ltd., an authorised distribution partner of QwikGift and ValueDesign.</span>
           </div>
 
           {/* LINKS - FIXED: Responsive text and spacing */}
@@ -20,7 +20,10 @@ export default function Footer() {
               Privacy Policy
             </Link>
             <Link href="/terms" className="hover:underline hover:text-foreground transition-colors">
-              Terms & Conditions
+              Terms of Use
+            </Link>
+            <Link href="/delete-account" className="hover:underline hover:text-foreground transition-colors">
+              Account Deletion
             </Link>
             <Link href="/refund" className="hover:underline hover:text-foreground transition-colors">
               Refund Policy
