@@ -19,6 +19,7 @@ import {
   savePendingIntent,
 } from "@/lib/upiIntent";
 import { isNativePlatform } from "@/lib/ios";
+import { isOrderTamperingSignal } from "@/lib/orderSecurity";
 
 export type UpiIntentPhase =
   | "idle"
@@ -45,6 +46,7 @@ const POLL_INTERVAL_MS = resolvePollIntervalMs();
 interface Options {
   orderNumber: string;
   onPaid?: (orderNumber: string) => void;
+  onTampered?: (orderNumber: string) => void;
   /**
    * Whether to launch the UPI app immediately after the intent is created.
    * Android/web keep this true (unchanged behaviour). Native iOS passes false:
@@ -53,7 +55,7 @@ interface Options {
   autoOpen?: boolean;
 }
 
-export const useUpiIntentPayment = ({ orderNumber, onPaid, autoOpen = true }: Options) => {
+export const useUpiIntentPayment = ({ orderNumber, onPaid, onTampered, autoOpen = true }: Options) => {
   const [phase, setPhase] = useState<UpiIntentPhase>("idle");
   const [startedAt, setStartedAt] = useState<number | null>(null);
   const [intent, setIntent] = useState<UpiIntentCreateResponse | null>(null);
@@ -70,6 +72,13 @@ export const useUpiIntentPayment = ({ orderNumber, onPaid, autoOpen = true }: Op
 
   const applyStatus = useCallback(
     (status: UpiIntentStatusResponse): boolean => {
+      if (isOrderTamperingSignal(status)) {
+        clearPendingIntent();
+        setError(status.message ?? "The server flagged this order as tampered.");
+        setPhaseSafe("failed");
+        onTampered?.(orderNumber);
+        return true;
+      }
       if (status.paid || status.status === "SUCCESS") {
         clearPendingIntent();
         setPhaseSafe("paid");
@@ -90,7 +99,7 @@ export const useUpiIntentPayment = ({ orderNumber, onPaid, autoOpen = true }: Op
       }
       return false;
     },
-    [onPaid, orderNumber, setPhaseSafe]
+    [onPaid, onTampered, orderNumber, setPhaseSafe]
   );
 
   const pollOnce = useCallback(async (): Promise<boolean> => {
@@ -141,6 +150,12 @@ export const useUpiIntentPayment = ({ orderNumber, onPaid, autoOpen = true }: Op
     setPhaseSafe("initiating");
     try {
       const response = await createUpiIntent(orderNumber);
+      if (isOrderTamperingSignal(response)) {
+        throw Object.assign(
+          new Error(response.responseMessage || "The server flagged this order as tampered."),
+          { orderTampered: true }
+        );
+      }
       if (!response.deeplink) {
         throw new Error(response.responseMessage || "Unable to start the UPI payment.");
       }
@@ -165,6 +180,7 @@ export const useUpiIntentPayment = ({ orderNumber, onPaid, autoOpen = true }: Op
       schedule();
       return response;
     } catch (err) {
+      if (isOrderTamperingSignal(err)) onTampered?.(orderNumber);
       const message =
         (err as { response?: { data?: { message?: string } } })?.response?.data?.message ??
         (err as Error)?.message ??
@@ -173,7 +189,7 @@ export const useUpiIntentPayment = ({ orderNumber, onPaid, autoOpen = true }: Op
       setPhaseSafe("failed");
       return null;
     }
-  }, [orderNumber, schedule, setPhaseSafe, autoOpen]);
+  }, [orderNumber, schedule, setPhaseSafe, autoOpen, onTampered]);
 
   const reopen = useCallback(
     (app?: string): boolean => {

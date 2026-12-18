@@ -1,5 +1,6 @@
 // api/validateOrderApi.ts
 import { ordersApiClient } from "@/lib/valuedesignApi";
+import { isOrderTamperingSignal } from "@/lib/orderSecurity";
 import { AxiosError } from "axios";
 import type { 
   ValidateOrderRequest, 
@@ -29,6 +30,10 @@ export async function validateOrderApi(
       error.response?.data?.message || 
       error.message ||
       "Order validation failed. Please try again.";
+
+    if (isOrderTamperingSignal(error.response?.data)) {
+      throw Object.assign(new Error(errorMessage), { orderTampered: true });
+    }
     
     throw new Error(errorMessage);
   }

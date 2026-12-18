@@ -1,12 +1,23 @@
 import axios from "axios";
 import type { AxiosError, AxiosResponse, InternalAxiosRequestConfig } from "axios";
 import { isHiddenCatalogBrand } from "@/lib/hidden-catalog-brands";
+import { notifyOrderTampered } from "@/lib/orderSecurity";
 
 // In dev with no env set, use Vite proxy: requests to /api/* go to backend (e.g. localhost:8081).
 const BRAND_API_URL =
   import.meta.env.VITE_BRAND_API_URL ??
   (import.meta.env.DEV ? "/api" : undefined);
 const GIFTCARD_API_URL = import.meta.env.VITE_GIFTCARD_API_URL;
+
+const isOrderFlowEndpoint = (url?: string) =>
+  !!url &&
+  /(?:^|\/)(?:orders|cart)(?:\/|$)|\/checkout(?:\/|$)|\/supercoin(?:\/|$)|\/catalogue\/sit\/.*\/validate(?:\/|$)/i.test(
+    url.split("?")[0]
+  );
+
+const reportOrderTampering = (url: string | undefined, payload: unknown) => {
+  if (isOrderFlowEndpoint(url)) notifyOrderTampered(payload);
+};
 
 // Common request interceptor function
 const addAuthToken = (config: InternalAxiosRequestConfig) => {
@@ -26,6 +37,7 @@ const addAuthToken = (config: InternalAxiosRequestConfig) => {
 
 // Common response interceptor function
 const handleAuthError = (error: AxiosError) => {
+  reportOrderTampering(error.config?.url, error.response?.data);
   if (error.response?.status === 401) {
     // Don't fire auth:expired if we're on payment-result page
     // This allows the payment result to be shown even if session is expired
@@ -66,6 +78,7 @@ const stripHiddenBrands = (response: AxiosResponse) => {
     if (d.payload && Array.isArray(d.payload.result)) d.payload.result = strip(d.payload.result);
     if (d.data && Array.isArray(d.data.result)) d.data.result = strip(d.data.result);
   }
+  reportOrderTampering(response.config?.url, response.data);
   return response;
 };
 
@@ -89,7 +102,10 @@ export const giftcardApiClient = axios.create({
 });
 
 giftcardApiClient.interceptors.request.use(addAuthToken, (error) => Promise.reject(error));
-giftcardApiClient.interceptors.response.use((response) => response, handleAuthError);
+giftcardApiClient.interceptors.response.use((response) => {
+  reportOrderTampering(response.config?.url, response.data);
+  return response;
+}, handleAuthError);
 
 export const ordersApiClient = axios.create({
   baseURL: BRAND_API_URL,
@@ -99,11 +115,22 @@ export const ordersApiClient = axios.create({
 });
 
 ordersApiClient.interceptors.request.use(addAuthToken, (error) => Promise.reject(error));
-ordersApiClient.interceptors.response.use((response) => response, handleAuthError);
+ordersApiClient.interceptors.response.use((response) => {
+  reportOrderTampering(response.config?.url, response.data);
+  return response;
+}, handleAuthError);
 
 export const cartApiClient = axios.create({
   baseURL: BRAND_API_URL,
   headers: {
     "Content-Type": "application/json",
   },
+});
+
+cartApiClient.interceptors.response.use((response) => {
+  reportOrderTampering(response.config?.url, response.data);
+  return response;
+}, (error: AxiosError) => {
+  reportOrderTampering(error.config?.url, error.response?.data);
+  return Promise.reject(error);
 });

@@ -13,6 +13,7 @@ import { AuthProvider, useAuthContext } from "./contexts/AuthContext";
 import { ConfigProvider } from "./contexts/ConfigContext";
 import SupportChatWidget from "./components/SupportChatWidget";
 import FeedbackOrchestrator from "./components/FeedbackOrchestrator";
+import TamperedOrderGuard from "./components/TamperedOrderGuard";
 // import Onboarding from "./pages/Onboarding"; // Onboarding/splash screens disabled
 import { NotificationProvider } from "./contexts/NotificationContext";
 import { trackPageView } from "./lib/analytics";
@@ -236,6 +237,7 @@ export default function App() {
                   <CheckoutGateDialog />
                   <GlobalSupportChat />
                   <FeedbackOrchestrator />
+                  <TamperedOrderGuard />
                 </ConfigProvider>
               </NotificationProvider>
             </AuthProvider>

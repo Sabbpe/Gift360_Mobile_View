@@ -54,6 +54,7 @@ interface PayUsingSheetProps {
   /** Leave a still-pending payment and open My Orders for status/reconciliation. */
   onLeavePending: (orderNumber: string) => void;
   onPaid: (orderNumber: string) => void;
+  onTampered?: (orderNumber: string) => void;
   /** NetBanking / Debit / Credit -> Easebuzz (UPI is never sent there). */
   onCardMethod: (code: string, inline?: (url: URL | null, hostedUrl?: string) => void) => void;
   showOtherMethods?: boolean;
@@ -81,6 +82,7 @@ export default function PayUsingSheet({
   onClose,
   onLeavePending,
   onPaid,
+  onTampered,
   onCardMethod,
   showOtherMethods,
   restoredCardPayment = false,
@@ -94,6 +96,7 @@ export default function PayUsingSheet({
   const { phase, error, start, checkNow, stop, startedAt } = useUpiIntentPayment({
     orderNumber,
     autoOpen: false,
+    onTampered,
   });
 
   const [processingOpen, setProcessingOpen] = useState(false);

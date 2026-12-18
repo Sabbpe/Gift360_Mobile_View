@@ -21,7 +21,7 @@ export interface UpiIntentCreateResponse {
 
 export interface UpiIntentStatusResponse {
   orderNumber: string;
-  status: "PENDING" | "SUCCESS" | "FAILED" | "EXPIRED";
+  status: "PENDING" | "SUCCESS" | "FAILED" | "EXPIRED" | "TAMPERED";
   orderStatus?: string;
   paid: boolean;
   gatewayTransactionId?: string;

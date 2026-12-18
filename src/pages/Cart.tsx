@@ -66,6 +66,7 @@ import { brandApi } from "@/lib/valuedesignApi";
 import { getImageUrl, FALLBACK_IMAGE } from "@/utils/imageUrl";
 import superCoinIcon from "@/assets/SuperCOin-removebg-preview.png";
 import { isSuperCoinExcluded } from "@/lib/supercoin-excluded-brands";
+import { isOrderTamperingSignal } from "@/lib/orderSecurity";
 // import {
 //   getRewardStatus,
 //   type QuizRewardStatus,
@@ -523,6 +524,7 @@ const scBalance = useStoredSuperCoinBalance(user?.clientId, user?.mobile);
     finalAmount: null,
     cartSignature: "",
   });
+  const [tamperedOrderNumber, setTamperedOrderNumber] = useState<string | null>(null);
   const [appliedCoupon, setAppliedCoupon] = useState<{
     code: string;
     coupon_id: string;
@@ -737,6 +739,18 @@ const scBalance = useStoredSuperCoinBalance(user?.clientId, user?.mobile);
     return fallbackMessage;
   };
 
+  const lockTamperedCheckout = (orderNumber?: string) => {
+    setTamperedOrderNumber(orderNumber || checkoutState.orderNumber || "");
+    setPaymentSheetOpen(false);
+    setPayUsingOrder(null);
+    setChoosingPreference(false);
+    setPayOpen(false);
+    setScPromptOpen(false);
+    setScRedeemedOpen(false);
+    setSuperCoinOTPModalOpen(false);
+    setSheetOpen(false);
+  };
+
   const ensureOrder = async () => {
     const cartSignature = getCartCheckoutSignature();
 
@@ -774,6 +788,11 @@ const scBalance = useStoredSuperCoinBalance(user?.clientId, user?.mobile);
     });
 
     const orderResponse = await createOrderMutation.mutateAsync(orderRequest);
+
+    if (isOrderTamperingSignal(orderResponse)) {
+      lockTamperedCheckout(orderResponse.orderNumber || orderRequest.order.orderNumber);
+      throw new Error("The server flagged this order as tampered. Checkout has been stopped.");
+    }
 
     console.log("[ensureOrder] Create order response", {
       orderId: orderResponse.orderId,
@@ -1625,6 +1644,7 @@ const scBalance = useStoredSuperCoinBalance(user?.clientId, user?.mobile);
   // Step 1: Create Order in Database
   // Settle a fully-covered cart with the held SuperCoins (no cash payment).
   const payCartWithCoins = async () => {
+    if (tamperedOrderNumber !== null) return;
     try {
       setPaymentSheetOpen(true);
       const orderContext = await ensureOrder();
@@ -1635,6 +1655,11 @@ const scBalance = useStoredSuperCoinBalance(user?.clientId, user?.mobile);
         clientId: user!.clientId,
       });
       if (result?.success === false) {
+        if (isOrderTamperingSignal(result)) {
+          await unholdSuperCoin(orderContext.orderNumber);
+          lockTamperedCheckout(orderContext.orderNumber);
+          return;
+        }
         const code = result.errorCode || result.error;
         await unholdSuperCoin(orderContext.orderNumber);
         setPaymentSheetOpen(false);
@@ -1658,6 +1683,10 @@ const scBalance = useStoredSuperCoinBalance(user?.clientId, user?.mobile);
     } catch (error) {
       await unholdSuperCoin();
       setPaymentSheetOpen(false);
+      if (isOrderTamperingSignal(error)) {
+        lockTamperedCheckout();
+        return;
+      }
       toast({
         title: "SuperCoin payment failed",
         description: getErrorMessage(error, "Please try again."),
@@ -1667,6 +1696,7 @@ const scBalance = useStoredSuperCoinBalance(user?.clientId, user?.mobile);
   };
 
   const handlePayNow = async (gateway: "ntt" | "easebuzz" | "choose", preference?: PaymentPreference) => {
+    if (tamperedOrderNumber !== null) return;
     if (!isAuthenticated) {
       toast({
         title: "Login required",
@@ -1714,6 +1744,10 @@ const scBalance = useStoredSuperCoinBalance(user?.clientId, user?.mobile);
       validateOrder(orderContext.orderNumber, gateway, paymentBreakdown, preference);
     } catch (error) {
       await cancelSuperCoinHoldIfNeeded();
+      if (isOrderTamperingSignal(error)) {
+        lockTamperedCheckout();
+        return;
+      }
       const errorMessage = getErrorMessage(
         error,
         "Failed to continue checkout. Please try again."
@@ -1733,6 +1767,7 @@ const scBalance = useStoredSuperCoinBalance(user?.clientId, user?.mobile);
   const mixedPayment = displaySCDeduction > 0 && displayCash > 0 && !cartCoinsOnly;
   const buyLabel = mixedPayment ? "Pay via SC + Cash" : cartCoinsReady ? "Pay with SuperCoins" : "Buy Now";
   const onBuyNow = () => {
+    if (tamperedOrderNumber !== null) return;
     if (!isAuthenticated) {
       void handlePayNow("easebuzz");
       return;
@@ -1750,6 +1785,7 @@ const scBalance = useStoredSuperCoinBalance(user?.clientId, user?.mobile);
   };
 
   const onPayUsingPressed = () => {
+    if (tamperedOrderNumber !== null) return;
     setPreferredPayment(undefined);
     payViaRef.current = "choose";
     if (rewardMode === 'superCoins' && !superCoinAuthorized && scPreviewDeduction > 0) {
@@ -1800,6 +1836,12 @@ const scBalance = useStoredSuperCoinBalance(user?.clientId, user?.mobile);
         onSuccess: (validationResponse) => {
           console.log("âœ… Validation response:", validationResponse);
 
+          if (isOrderTamperingSignal(validationResponse)) {
+            void cancelSuperCoinHoldIfNeeded(orderNumber);
+            lockTamperedCheckout(orderNumber);
+            return;
+          }
+
           if (!validationResponse.valid || (preference && !superCoinHoldContextRef.current)) {
             void cancelSuperCoinHoldIfNeeded(orderNumber);
             setPaymentSheetOpen(false);
@@ -1827,6 +1869,10 @@ const scBalance = useStoredSuperCoinBalance(user?.clientId, user?.mobile);
         onError: (error) => {
           void cancelSuperCoinHoldIfNeeded(orderNumber);
           setPaymentSheetOpen(false);
+          if (isOrderTamperingSignal(error)) {
+            lockTamperedCheckout(orderNumber);
+            return;
+          }
           console.error("âŒ Validation error:", error);
           toast({
             title: "Validation Failed",
@@ -1849,6 +1895,12 @@ const scBalance = useStoredSuperCoinBalance(user?.clientId, user?.mobile);
       },
       {
       onSuccess: (response) => {
+        if (isOrderTamperingSignal(response)) {
+          inline?.(null);
+          void cancelSuperCoinHoldIfNeeded(orderNumber);
+          lockTamperedCheckout(orderNumber);
+          return;
+        }
         const isSuccess = response.status === 1 || response.status === true;
         const paymentUrl =
           response.payment_url || response.paymentUrl || response.data;
@@ -1889,6 +1941,10 @@ const scBalance = useStoredSuperCoinBalance(user?.clientId, user?.mobile);
         inline?.(null);
         void cancelSuperCoinHoldIfNeeded(orderNumber);
         setPaymentSheetOpen(false);
+        if (isOrderTamperingSignal(error)) {
+          lockTamperedCheckout(orderNumber);
+          return;
+        }
         console.error("Payment initiation error:", error);
         toast({
           title: "Payment failed",
@@ -2649,7 +2705,7 @@ const scBalance = useStoredSuperCoinBalance(user?.clientId, user?.mobile);
                     type="button"
                     className="cart-gradient-fill hidden h-12 w-full items-center justify-center rounded-2xl font-bold shadow-lg shadow-[rgba(108,92,231,0.25)] transition-all active:scale-[0.98] disabled:opacity-50 lg:flex"
                     onClick={onBuyNow}
-                    disabled={isProcessing || cartItems.length === 0}
+                    disabled={isProcessing || cartItems.length === 0 || tamperedOrderNumber !== null}
                   >
                     {buyLabel}
                   </button>
@@ -2779,7 +2835,7 @@ const scBalance = useStoredSuperCoinBalance(user?.clientId, user?.mobile);
             <button
               type="button"
               onClick={onBuyNow}
-              disabled={isProcessing}
+              disabled={isProcessing || tamperedOrderNumber !== null}
               className="cart-gradient-fill h-11 min-w-[140px] shrink-0 rounded-full px-3 text-[15px] font-bold shadow-md shadow-[rgba(108,92,231,0.25)] transition-all active:scale-[0.97] disabled:opacity-50"
             >
               {buyLabel}
@@ -2821,7 +2877,7 @@ const scBalance = useStoredSuperCoinBalance(user?.clientId, user?.mobile);
               subtext={payMethodSubtext(activePaymentMethod?.code)}
               amountLabel={`Pay ₹${displayTotal.toFixed(2)}`}
               onClick={onPayUsingPressed}
-              disabled={isProcessing}
+              disabled={isProcessing || tamperedOrderNumber !== null}
               loading={isProcessing}
             />
           </div>
@@ -2869,10 +2925,10 @@ const scBalance = useStoredSuperCoinBalance(user?.clientId, user?.mobile);
       <Footer />
       <MobileBottomNav />
 
-      <PaymentFlowSheet open={paymentSheetOpen} state="loading" />
+      <PaymentFlowSheet open={paymentSheetOpen && tamperedOrderNumber === null} state="loading" />
 
       <PayUsingSheet
-        open={choosingPreference || !!payUsingOrder}
+        open={(choosingPreference || !!payUsingOrder) && tamperedOrderNumber === null}
         orderNumber={payUsingOrder?.orderNumber ?? ""}
         autoStart={payUsingOrder?.preference}
         onPrefer={choosingPreference ? (choice) => {
@@ -2896,6 +2952,7 @@ const scBalance = useStoredSuperCoinBalance(user?.clientId, user?.mobile);
           setPayUsingOrder(null);
           window.location.assign("/orders");
         }}
+        onTampered={lockTamperedCheckout}
         onCardMethod={(code, inline) => {
           const ref = payUsingOrder?.orderNumber;
           if (!ref) return;
@@ -2908,7 +2965,7 @@ const scBalance = useStoredSuperCoinBalance(user?.clientId, user?.mobile);
 
       {/* Redeemed → 3·2·1 → payment (cosmetic; always continues) */}
       <SuperCoinRedeemedModal
-        open={scRedeemedOpen}
+        open={scRedeemedOpen && tamperedOrderNumber === null}
         onContinue={() => {
           setScRedeemedOpen(false);
           const choice = preferredPayment;
@@ -2919,7 +2976,7 @@ const scBalance = useStoredSuperCoinBalance(user?.clientId, user?.mobile);
 
       <PaymentDetailsSheet
         brandId={sheetBrandId}
-        open={sheetOpen}
+        open={sheetOpen && tamperedOrderNumber === null}
         onClose={() => setSheetOpen(false)}
         showAddToCart={false}
         initialAmount={sheetAmount}
@@ -2929,7 +2986,7 @@ const scBalance = useStoredSuperCoinBalance(user?.clientId, user?.mobile);
       {superCoinIdentity && (
         <SuperCoinOTPModal
           checkoutMethod={preferredPayment?.kind === "gateway" ? preferredPayment.code : preferredPayment ? "UPI" : activePaymentMethod?.code ?? selectedPaymentMethod}
-          open={superCoinOTPModalOpen}
+          open={superCoinOTPModalOpen && tamperedOrderNumber === null}
           onClose={() => {
             setSuperCoinOTPModalOpen(false);
             if (!superCoinHoldContextRef.current) setPayAfterSC(false);
