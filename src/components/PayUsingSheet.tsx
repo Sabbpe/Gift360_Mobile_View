@@ -22,6 +22,7 @@ import InlineCardCheckout from "@/components/InlineCardCheckout";
 import CardPaymentStatus from "@/components/CardPaymentStatus";
 import { redirectCardPayment } from "@/lib/cardPaymentReturn";
 import { Input } from "@/components/ui/input";
+import CanvasText from "@/components/CanvasText";
 
 export type PaymentPreference =
   | { kind: "app"; app: IosUpiApp }
@@ -330,11 +331,14 @@ export default function PayUsingSheet({
               {onPrefer ? "SuperCoins + Cash" : locked ? lockedLabel : "Pay using"}
             </p>
             <h2 className="mt-0.5 text-[19px] font-bold leading-tight">
-              {onPrefer ? preferenceTitle : amountLabel ?? money(cashAmount)}
+              {onPrefer ? preferenceTitle : (
+                <CanvasText value={amountLabel ?? money(cashAmount)} />
+              )}
             </h2>
             <p className="mt-1 text-[11px] font-medium text-white/85">
               {onPrefer
-                ? `Choose now. After OTP verification, payment starts automatically for ${money(cashAmount)} plus the method fee.`
+                ? <>Choose now. After OTP verification, payment starts automatically for{" "}
+                    <CanvasText value={money(cashAmount)} /> plus the method fee.</>
                 : locked ? `Order ${orderNumber}` : `Platform fee is added per method. Order ${orderNumber}`}
             </p>
           </div>
@@ -353,7 +357,7 @@ export default function PayUsingSheet({
                 <p className="text-[12px] font-bold uppercase tracking-wide text-[#6B7280]">{locked ? "UPI" : "UPI apps"}</p>
                 {upiFee != null && (
                   <p className="text-[11px] font-semibold text-[#7C3AED]">
-                    UPI fee {money(upiFee)}
+                    UPI fee <CanvasText value={money(upiFee)} />
                   </p>
                 )}
               </div>
@@ -384,7 +388,9 @@ export default function PayUsingSheet({
                           {app.label}
                         </span>
                         <span className="block text-[10px] font-semibold text-gray-500">
-                          {total(upiFee) ?? "Fee at checkout"}
+                          {total(upiFee) != null
+                            ? <CanvasText value={total(upiFee)!} />
+                            : "Fee at checkout"}
                         </span>
                       </span>
                     </button>
@@ -423,7 +429,7 @@ export default function PayUsingSheet({
                   Pay using QR
                 </span>
                 <span className="text-[11px] font-semibold text-[#7C3AED]">
-                  {total(upiFee) ?? "Scan"}
+                  {total(upiFee) != null ? <CanvasText value={total(upiFee)!} /> : "Scan"}
                 </span>
               </button>
 
@@ -468,11 +474,11 @@ export default function PayUsingSheet({
                           {method.label}
                         </span>
                         <span className="block text-[10px] font-semibold text-gray-500">
-                          Fee {money(fee)}
+                          Fee <CanvasText value={money(fee)} />
                         </span>
                       </span>
                       <span className="text-right text-[12px] font-extrabold text-[#5B2B99]">
-                        {total(fee)}
+                        <CanvasText value={total(fee)!} />
                       </span>
                     </button>
                     {statusForCard ? (
