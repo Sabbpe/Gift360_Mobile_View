@@ -10,6 +10,7 @@ import { useHideSupportFab } from "@/hooks/useHideSupportFab";
 import { useLocation, useSearch } from "wouter";
 import { useNotification } from "@/contexts/NotificationContext";
 import Header from "@/components/Header";
+import CanvasText from "@/components/CanvasText";
 import Footer from "@/components/Footer";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
@@ -211,7 +212,7 @@ function SuccessView({
               <div className="min-w-0">
                 <p className="text-[11px] font-semibold uppercase tracking-wide text-violet-700">You earned</p>
                 <p className="text-3xl font-extrabold leading-tight tabular-nums text-[#7C3AED]">
-                  +{fmtReward(coinsShown, coins)} <span className="text-lg">SuperCoins</span>
+                  +<CanvasText value={String(fmtReward(coinsShown, coins))} /> <span className="text-lg">SuperCoins</span>
                 </p>
                 <p className="text-xs text-[#6B7280]">Added to your Flipkart SuperCoin account</p>
               </div>
@@ -224,9 +225,9 @@ function SuccessView({
               <div className="min-w-0">
                 <p className="text-[11px] font-semibold uppercase tracking-wide text-emerald-700">You earned</p>
                 <p className="text-3xl font-extrabold leading-tight tabular-nums text-emerald-600">
-                  +{fmtReward(cashbackShown, cashback)} <span className="text-lg">cashback points</span>
+                  +<CanvasText value={String(fmtReward(cashbackShown, cashback))} /> <span className="text-lg">cashback points</span>
                 </p>
-                <p className="text-xs text-[#6B7280]">1 point = ₹1 · already in your wallet</p>
+                <p className="text-xs text-[#6B7280]">1 point = <CanvasText value="₹1" /> · already in your wallet</p>
               </div>
             </div>
           )}
@@ -240,7 +241,7 @@ function SuccessView({
           {redeemed > 0 && (
             <p className="pr-rise flex items-center justify-center gap-1.5 text-xs font-semibold text-violet-700" style={{ animationDelay: "1s" }}>
               <img src={superCoinIcon} alt="" className="h-4 w-4" />
-              You used {Math.round(redeemed)} SuperCoins on this order
+              You used <CanvasText value={String(Math.round(redeemed))} /> SuperCoins on this order
             </p>
           )}
         </div>
@@ -856,7 +857,7 @@ export default function PaymentResult({ onCardReturn }: { onCardReturn: (card: R
                     ) : orderDetails?.coinsEarned !== null &&
                       orderDetails?.coinsEarned !== undefined ? (
                       <p className="text-sm text-[#7C3AED]">
-                        You earned {orderDetails.coinsEarned} SuperCoins for this order.
+                        You earned <CanvasText value={String(orderDetails.coinsEarned)} /> SuperCoins for this order.
                       </p>
                     ) : orderDetailsError ? (
                       <p className="text-sm text-[#7C3AED]">{orderDetailsError}</p>
@@ -881,7 +882,7 @@ export default function PaymentResult({ onCardReturn }: { onCardReturn: (card: R
                       <p className="text-sm text-[#16A34A]">Fetching earned cashback...</p>
                     ) : (
                       <p className="text-sm text-[#16A34A]">
-                        You earned ₹{orderDetails?.cashbackEarned} cashback for this order.
+                        You earned <CanvasText value={`₹${orderDetails?.cashbackEarned}`} /> cashback for this order.
                         It's already in your wallet.
                       </p>
                     )}

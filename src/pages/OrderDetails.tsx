@@ -24,6 +24,7 @@ import {
 } from "lucide-react";
 import { format } from "date-fns";
 import { getVoucherState } from "@/types/order";
+import CanvasText from "@/components/CanvasText";
 import type { CardItem } from "@/types/order";
 import { getCardItems } from "@/api/giftingApi";
 import {
@@ -363,12 +364,11 @@ export default function OrderDetails() {
                             {category}
                           </p>
                           <p className="text-sm text-white/60 mt-1">
-                            Quantity: {item.quantity} × ₹
-                            {item.unit_value.toFixed(2)}
+                            Quantity: <CanvasText value={String(item.quantity)} /> × <CanvasText value={`₹${item.unit_value.toFixed(2)}`} />
                           </p>
                         </div>
                         <p className="font-extrabold text-xl text-gold-gradient">
-                          ₹{item.line_total.toFixed(2)}
+                          <CanvasText value={`₹${item.line_total.toFixed(2)}`} />
                         </p>
                       </div>
                     </CardHeader>
@@ -494,11 +494,11 @@ export default function OrderDetails() {
                   <div className="space-y-2">
                     <div className="flex justify-between text-sm">
                       <span className="text-white/60">Subtotal</span>
-                      <span className="text-white">₹{order.total_amount.toFixed(2)}</span>
+                      <span className="text-white"><CanvasText value={`₹${order.total_amount.toFixed(2)}`} /></span>
                     </div>
                     <div className="flex justify-between text-sm">
                       <span className="text-white/60">Processing Fee</span>
-                      <span className="text-white">₹0.00</span>
+                      <span className="text-white"><CanvasText value="₹0.00" /></span>
                     </div>
                   </div>
 
@@ -507,7 +507,7 @@ export default function OrderDetails() {
                   <div className="flex justify-between font-bold text-lg">
                     <span className="text-white">Total</span>
                     <span className="text-gold-gradient text-2xl font-extrabold">
-                      ₹{order.total_amount.toFixed(2)}
+                      <CanvasText value={`₹${order.total_amount.toFixed(2)}`} />
                     </span>
                   </div>
                 </CardContent>

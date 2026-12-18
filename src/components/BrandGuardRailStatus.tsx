@@ -10,6 +10,7 @@ import {
 import { Progress } from "@/components/ui/progress";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Badge } from "@/components/ui/badge";
+import CanvasText from "@/components/CanvasText";
 import type { Brand } from "@/types/guardRails";
 
 interface BrandGuardRailStatusProps {
@@ -157,8 +158,7 @@ export const BrandGuardRailStatus = ({
           <div className="flex items-baseline justify-between text-xs">
             <span className="text-muted-foreground">Current Usage</span>
             <span className="font-bold text-foreground">
-              ₹{currentUsage.toFixed(2)} / ₹
-              {brandGuardRail.monthlyLimit.toFixed(2)}
+              <CanvasText value={`₹${currentUsage.toFixed(2)} / ₹${brandGuardRail.monthlyLimit.toFixed(2)}`} />
             </span>
           </div>
 
@@ -187,8 +187,7 @@ export const BrandGuardRailStatus = ({
                       : "text-green-600 dark:text-green-400"
                   }`}
                 >
-                  ₹{totalAfterPurchase.toFixed(2)} / ₹
-                  {brandGuardRail.monthlyLimit.toFixed(2)}
+                  <CanvasText value={`₹${totalAfterPurchase.toFixed(2)} / ₹${brandGuardRail.monthlyLimit.toFixed(2)}`} />
                 </span>
               </div>
 
@@ -207,7 +206,7 @@ export const BrandGuardRailStatus = ({
                     willExceed ? "text-destructive" : "text-muted-foreground"
                   }`}
                 >
-                  {afterPurchasePercentage.toFixed(1)}% utilized
+                  <CanvasText value={`${afterPurchasePercentage.toFixed(1)}%`} /> utilized
                 </span>
                 {willExceed && (
                   <span className="flex items-center gap-1 text-destructive font-semibold">
@@ -229,7 +228,7 @@ export const BrandGuardRailStatus = ({
             </span>
           </div>
           <span className="text-sm font-bold text-foreground">
-            ₹{remaining.toFixed(2)}
+            <CanvasText value={`₹${remaining.toFixed(2)}`} />
           </span>
         </div>
       </div>
@@ -245,7 +244,7 @@ export const BrandGuardRailStatus = ({
             <strong>Cannot proceed:</strong> This purchase exceeds your monthly
             limit by{" "}
             <strong>
-              ₹{(totalAfterPurchase - brandGuardRail.monthlyLimit).toFixed(2)}
+              <CanvasText value={`₹${(totalAfterPurchase - brandGuardRail.monthlyLimit).toFixed(2)}`} />
             </strong>
             . Please reduce the amount or quantity.
           </AlertDescription>
@@ -259,7 +258,7 @@ export const BrandGuardRailStatus = ({
             You're approaching your monthly limit. After this purchase, you'll
             have{" "}
             <strong>
-              ₹{(brandGuardRail.monthlyLimit - totalAfterPurchase).toFixed(2)}
+              <CanvasText value={`₹${(brandGuardRail.monthlyLimit - totalAfterPurchase).toFixed(2)}`} />
             </strong>{" "}
             remaining.
           </AlertDescription>
@@ -274,7 +273,7 @@ export const BrandGuardRailStatus = ({
             <CheckCircle className="h-4 w-4 text-green-600" />
             <AlertDescription className="ml-2 text-sm text-green-900 dark:text-green-100">
               Purchase within limit. You'll have{" "}
-              <strong>₹{(remaining - requestedAmount).toFixed(2)}</strong>{" "}
+              <strong><CanvasText value={`₹${(remaining - requestedAmount).toFixed(2)}`} /></strong>{" "}
               remaining.
             </AlertDescription>
           </Alert>

@@ -10,6 +10,7 @@ import { giftcardApiClient } from "@/lib/valuedesignApi";
 import { fetchNewOrders } from "@/api/orderApi";
 import { ScratchCard } from "@/components/ScratchCard";
 import { FloatingCoins } from "@/components/FloatingCoins";
+import CanvasText from "@/components/CanvasText";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import {
@@ -257,10 +258,10 @@ function RedeemSheet({
                           <span className="text-[11px] font-extrabold px-2 py-0.5 rounded-full bg-rose-100 text-rose-700">🎁 Gifted</span>
                         ) : bal !== undefined ? (
                           <span className={`text-[11px] font-extrabold px-2 py-0.5 rounded-full ${isUsed ? "bg-green-100 text-green-700" : "bg-amber-100 text-amber-700"}`}>
-                            {isUsed ? "✓ USED" : `Balance: ₹${bal}`}
+                            {isUsed ? "✓ USED" : <>Balance: <CanvasText value={`₹${bal}`} /></>}
                           </span>
                         ) : (
-                          <span className="text-[11px] font-extrabold px-2 py-0.5 rounded-full bg-primary/10 text-primary">₹{v.amount}</span>
+                          <span className="text-[11px] font-extrabold px-2 py-0.5 rounded-full bg-primary/10 text-primary"><CanvasText value={`₹${v.amount}`} /></span>
                         )}
                       </div>
                       {isLocked ? (
@@ -459,7 +460,7 @@ function VoucherCard({ order, expanded, onToggle, onRedeemed, clientId }: {
           </div>
           <p className="font-semibold text-[12px] leading-4 text-black truncate w-full">{brandName}</p>
           <p className="font-normal text-[11px] text-black mt-0.5">
-            {vouchers[0]?.regionalCurrency ? `${vouchers[0].regionalCurrency} ${paidAmount.toFixed(2)}` : `₹${paidAmount.toFixed(0)}`}
+            {vouchers[0]?.regionalCurrency ? <CanvasText value={`${vouchers[0].regionalCurrency} ${paidAmount.toFixed(2)}`} /> : <CanvasText value={`₹${paidAmount.toFixed(0)}`} />}
           </p>
           {issuance === "GCC_PROCESSING" && <p className="text-[11px] text-amber-700">Processing</p>}
           {issuance === "REVIEW_REQUIRED" && <p className="text-[11px] text-amber-700">Under review</p>}
@@ -571,7 +572,7 @@ function SuperCoinVoucherCard({ order, expanded, onToggle, onRedeemed, clientId 
           <p className="font-semibold text-[12px] leading-4 text-black truncate w-full">{brandName}</p>
           {coinsRedeemed > 0 && (
             <p className="font-bold text-[12px] text-[#7C3AED] mt-0.5 flex items-center gap-1">
-              {coinsRedeemed} <img loading="lazy" decoding="async" src={superCoinIcon} alt="" className="h-3.5 w-3.5 inline-block" />
+              <CanvasText value={String(coinsRedeemed)} /> <img loading="lazy" decoding="async" src={superCoinIcon} alt="" className="h-3.5 w-3.5 inline-block" />
             </p>
           )}
           {/* Only show Redeem once at least one card has actually been
@@ -674,7 +675,7 @@ function PendingCard({ order }: { order: any }) {
         <div className="flex-1 min-w-0 self-stretch flex flex-col justify-between">
           <div>
             <p className="font-semibold text-sm leading-5 text-black truncate">{brandName}</p>
-            <p className="font-normal text-[12px] leading-[16px] text-black mt-0.5">₹{amount.toFixed(0)}</p>
+            <p className="font-normal text-[12px] leading-[16px] text-black mt-0.5"><CanvasText value={`₹${amount.toFixed(0)}`} /></p>
             <div className="flex items-center gap-1 mt-0.5">
               <Badge variant="outline" className="text-[11px] py-0 flex items-center gap-1"
                 style={{
@@ -729,7 +730,7 @@ function RedeemedCard({ item }: { item: any }) {
         <div className="flex-1 min-w-0 self-stretch flex flex-col justify-between">
           <div>
             <p className="font-semibold text-sm leading-5 text-black truncate">{item.brandName}</p>
-            <p className="font-normal text-[12px] leading-[16px] text-black mt-0.5">₹{item.amount?.toLocaleString("en-IN")}</p>
+            <p className="font-normal text-[12px] leading-[16px] text-black mt-0.5"><CanvasText value={`₹${item.amount?.toLocaleString("en-IN")}`} /></p>
             <span className="inline-block mt-0.5 bg-green-100 text-green-700 text-[11px] font-bold px-1.5 py-0 rounded-full">REDEEMED</span>
           </div>
           {vouchers.length > 0 && (
@@ -772,7 +773,7 @@ function RedeemedVoucherCard({ entry, expanded, onToggle }: {
       </div>
       <div className="px-3 py-3">
         <p className="text-xs font-extrabold truncate" style={{ color: "#1a1a1a" }}>{entry.brandName}</p>
-        <p className="text-[12px] font-semibold" style={{ color: "#7b5cff" }}>₹{entry.amount}</p>
+        <p className="text-[12px] font-semibold" style={{ color: "#7b5cff" }}><CanvasText value={`₹${entry.amount}`} /></p>
         <p className="text-[11px] font-medium mt-1" style={{ color: "#888888" }}>
           Redeemed {entry.redeemedAt ? format(new Date(entry.redeemedAt), "dd MMM") : ""}
         </p>

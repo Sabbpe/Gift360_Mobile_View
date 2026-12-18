@@ -3,6 +3,7 @@ import { useState, useMemo, useRef, useEffect } from "react";
 import { X, ChevronDown, ChevronUp, Search } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Label } from "@/components/ui/label";
+import CanvasText from "@/components/CanvasText";
 import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
 import { ScrollArea } from "@/components/ui/scroll-area";
 import type { DiscountRange, PriceRange } from "@/types/filterMeta";
@@ -468,7 +469,7 @@ const filteredBrandSuggestions = useMemo(() => {
                   {availablePriceRanges.map((range, i) => (
                     <div key={i} className="flex items-center space-x-2">
                       <RadioGroupItem value={range.label} id={`price-${i}`} />
-                      <Label htmlFor={`price-${i}`}>{range.label}</Label>
+                      <Label htmlFor={`price-${i}`}><CanvasText value={range.label} /></Label>
                     </div>
                   ))}
                 </RadioGroup>
@@ -498,7 +499,7 @@ const filteredBrandSuggestions = useMemo(() => {
                         htmlFor={`discount-${index}`}
                         className="text-sm font-normal cursor-pointer"
                       >
-                        {discountRange.label}  {/* ✅ ADD .label */}
+                        <CanvasText value={discountRange.label} />  {/* ✅ ADD .label */}
                       </Label>
                     </div>
                       );
@@ -712,7 +713,7 @@ const filteredBrandSuggestions = useMemo(() => {
               {availablePriceRanges.map((range, i) => (
                 <div key={i} className="flex items-center space-x-2">
                   <RadioGroupItem value={range.label} id={`price-${i}`} />
-                  <Label htmlFor={`price-${i}`}>{range.label}</Label>
+                  <Label htmlFor={`price-${i}`}><CanvasText value={range.label} /></Label>
                 </div>
               ))}
             </RadioGroup>
@@ -742,7 +743,7 @@ const filteredBrandSuggestions = useMemo(() => {
                     htmlFor={`discount-${index}`}
                     className="text-sm font-normal cursor-pointer"
                   >
-                    {discountRange.label}  {/* ✅ ADD .label */}
+                    <CanvasText value={discountRange.label} />  {/* ✅ ADD .label */}
                   </Label>
                 </div>
                   );

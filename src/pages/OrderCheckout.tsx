@@ -28,6 +28,7 @@ import { useFetchWallet } from "@/hooks/useFetchWallet";
 import { fetchOrderDetails } from "@/api/orderApi";
 import { initiateRetryPayment } from "@/api/paymentApi";
 import PayUsingSheet from "@/components/PayUsingSheet";
+import CanvasText from "@/components/CanvasText";
 import { inlineCardCheckoutUrl } from "@/components/InlineCardCheckout";
 import PayUsingField, { payMethodSubtext } from "@/components/PayUsingField";
 import { easebuzzPaymentModes, isUpiPaymentMethod } from "@/lib/paymentModes";
@@ -883,7 +884,7 @@ export default function OrderCheckout() {
                               {item.brandName}
                             </h3>
                             <p className="text-xs sm:text-sm cart-text-secondary">
-                              ₹{item.unitValue.toFixed(2)} each
+                              <CanvasText value={`₹${item.unitValue.toFixed(2)}`} /> each
                             </p>
                           </div>
                         </div>
@@ -893,14 +894,14 @@ export default function OrderCheckout() {
                               <Minus className="h-3 w-3" />
                             </span>
                             <span className="w-7 text-center font-bold text-sm sm:text-base cart-text-primary">
-                              {item.quantity}
+                              <CanvasText value={String(item.quantity)} />
                             </span>
                             <span className="h-8 w-8 rounded-lg border border-[var(--cart-secondary)] bg-[rgba(162,155,254,0.12)] cart-text-primary flex items-center justify-center opacity-60">
                               <Plus className="h-3 w-3" />
                             </span>
                           </div>
                           <p className="text-lg sm:text-xl font-extrabold text-[var(--cart-primary)]">
-                            ₹{item.lineTotal.toFixed(2)}
+                            <CanvasText value={`₹${item.lineTotal.toFixed(2)}`} />
                           </p>
                         </div>
                       </div>
@@ -922,12 +923,12 @@ export default function OrderCheckout() {
                             {data.brand}
                             {data.discount > 0 && (
                               <span className="ml-1.5 inline-flex items-center gap-0.5 rounded-full bg-green-500/10 px-1.5 py-0.5 text-[11px] font-semibold text-green-600 dark:text-green-400">
-                                {data.discount}% Cashback
+                                <CanvasText value={`${data.discount}%`} /> Cashback
                               </span>
                             )}
                           </span>
                           <span className="font-medium text-xs sm:text-sm cart-text-primary">
-                            {data.quantity} × ₹{data.price.toFixed(2)} = ₹{data.total.toFixed(2)}
+                            <CanvasText value={String(data.quantity)} /> × <CanvasText value={`₹${data.price.toFixed(2)}`} /> = <CanvasText value={`₹${data.total.toFixed(2)}`} />
                           </span>
                         </div>
                       ))}
@@ -974,12 +975,12 @@ export default function OrderCheckout() {
                                   Earn Cashback
                                   {cashbackPercent > 0 && (
                                     <span className="ml-1 text-xs font-semibold text-emerald-600 dark:text-emerald-400">
-                                      ({cashbackPercent.toFixed(0)}%)
+                                      (<CanvasText value={`${cashbackPercent.toFixed(0)}%`} />)
                                     </span>
                                   )}
                                 </p>
                                 <p className="text-xs cart-text-primary mt-0.5">
-                                  Earn ₹{cashbackAmount.toFixed(2)} in cashback after purchase
+                                  Earn <CanvasText value={`₹${cashbackAmount.toFixed(2)}`} /> in cashback after purchase
                                 </p>
                               </div>
 
@@ -1022,7 +1023,7 @@ export default function OrderCheckout() {
                                       </span>
                                     </div>
                                     <p className="text-xs sm:text-sm mt-1 text-muted-foreground">
-                                      Available: ₹{walletBalance.toFixed(2)} • Max: ₹{maxWalletUsage.toFixed(2)} (based on this order's cashback)
+                                      Available: <CanvasText value={`₹${walletBalance.toFixed(2)}`} /> • Max: <CanvasText value={`₹${maxWalletUsage.toFixed(2)}`} /> (based on this order's cashback)
                                     </p>
                                     {walletBalance <= 0 && (
                                       <p className="text-xs text-muted-foreground/60 mt-1 italic">
@@ -1031,7 +1032,7 @@ export default function OrderCheckout() {
                                     )}
                                     {useWalletBalance && walletDeduction > 0 && (
                                       <p className="text-xs sm:text-sm font-medium text-green-600 dark:text-green-400 mt-1">
-                                        -₹{walletDeduction.toFixed(2)} will be deducted
+                                        <CanvasText value={`-₹${walletDeduction.toFixed(2)}`} /> will be deducted
                                       </p>
                                     )}
                                   </div>
@@ -1065,7 +1066,7 @@ export default function OrderCheckout() {
                                           Coins to use
                                         </span>
                                         <span className="text-sm font-bold text-[#7C3AED]">
-                                          {selectedSCCoins} SC
+                                          <CanvasText value={`${selectedSCCoins} SC`} />
                                         </span>
                                       </div>
                                       <input
@@ -1091,10 +1092,10 @@ export default function OrderCheckout() {
                                       />
                                       <div className="flex items-center justify-between gap-2 text-xs">
                                         <span className="font-medium text-[#7C3AED]">
-                                          Save ₹{(selectedSCCoins / effectiveSupercoinMultiplier).toFixed(2)}
+                                          Save <CanvasText value={`₹${(selectedSCCoins / effectiveSupercoinMultiplier).toFixed(2)}`} />
                                         </span>
                                         <span className="text-muted-foreground">
-                                          Max {maxSCCoins} SC · {displayCapPercent}% of voucher value
+                                          Max <CanvasText value={`${maxSCCoins} SC`} /> · <CanvasText value={`${displayCapPercent}%`} /> of voucher value
                                         </span>
                                       </div>
                                     </div>
@@ -1128,7 +1129,7 @@ export default function OrderCheckout() {
                                   {transactionTime && !countdown.expired && (
                                     <p className="px-3 text-xs sm:text-sm font-medium text-[#7C3AED] flex items-center gap-1.5">
                                       <Clock className="h-3.5 w-3.5" />
-                                      Use your SuperCoins within {countdown.display}
+                                      Use your SuperCoins within <CanvasText value={countdown.display} />
                                     </p>
                                   )}
                                   {countdown.expired && (
@@ -1138,7 +1139,7 @@ export default function OrderCheckout() {
                                   )}
                                   {superCoinDeduction > 0 && (
                                     <p className="text-xs text-[#7C3AED] font-medium px-3">
-                                      Saving ₹{superCoinDeduction.toFixed(2)} on this order
+                                      Saving <CanvasText value={`₹${superCoinDeduction.toFixed(2)}`} /> on this order
                                     </p>
                                   )}
                                 </div>
@@ -1153,7 +1154,7 @@ export default function OrderCheckout() {
                       <div className="flex items-center justify-between">
                         <span className="text-sm sm:text-base cart-text-secondary">Subtotal</span>
                         <span className="font-medium text-sm sm:text-base cart-text-primary">
-                          ₹{subtotal.toFixed(2)}
+                          <CanvasText value={`₹${subtotal.toFixed(2)}`} />
                         </span>
                       </div>
 
@@ -1163,7 +1164,7 @@ export default function OrderCheckout() {
                             <Wallet className="h-4 w-4" />
                             Wallet Points Used
                           </span>
-                          <span className="font-medium text-sm sm:text-base">-₹{walletDeduction.toFixed(2)}</span>
+                          <span className="font-medium text-sm sm:text-base"><CanvasText value={`-₹${walletDeduction.toFixed(2)}`} /></span>
                         </div>
                       )}
 
@@ -1173,14 +1174,14 @@ export default function OrderCheckout() {
                             SuperCoins Redeemed
                             <img loading="lazy" decoding="async" src={superCoinIcon} alt="" className="h-5 w-5 inline" />
                           </span>
-                          <span className="font-medium text-sm sm:text-base">{superCoinHoldContext.amount} SC</span>
+                          <span className="font-medium text-sm sm:text-base"><CanvasText value={`${superCoinHoldContext.amount} SC`} /></span>
                         </div>
                       )}
 
                       {orderRewards.couponDiscount > 0 && (
                         <div className="flex items-center justify-between">
                           <span className="text-sm sm:text-base cart-text-secondary">Coupon Discount</span>
-                          <span className="font-medium text-sm sm:text-base cart-text-primary">-₹{orderRewards.couponDiscount.toFixed(2)}</span>
+                          <span className="font-medium text-sm sm:text-base cart-text-primary"><CanvasText value={`-₹${orderRewards.couponDiscount.toFixed(2)}`} /></span>
                         </div>
                       )}
                     </div>
@@ -1192,7 +1193,7 @@ export default function OrderCheckout() {
                         <span className="text-sm sm:text-base cart-text-secondary">
                           Platform Fee{useMethodFee && activePaymentMethod ? ` (${activePaymentMethod.label})` : ""}
                         </span>
-                        <span className="font-medium text-sm sm:text-base cart-text-primary">₹{PLATFORM_FEE.toFixed(2)}</span>
+                        <span className="font-medium text-sm sm:text-base cart-text-primary"><CanvasText value={`₹${PLATFORM_FEE.toFixed(2)}`} /></span>
                       </div>
                     )}
 
@@ -1200,7 +1201,7 @@ export default function OrderCheckout() {
                         <span className="text-base sm:text-lg font-bold cart-text-primary">Pay Now</span>
                         <div className="text-right">
                           <span className="text-2xl sm:text-3xl font-extrabold text-[var(--cart-primary)]">
-                           ₹{uiTotalToPay.toFixed(2)}
+                            <CanvasText value={`₹${uiTotalToPay.toFixed(2)}`} />
                           </span>
                         </div>
                       </div>

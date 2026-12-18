@@ -14,6 +14,7 @@ import {
 } from "lucide-react";
 import superCoinIcon from "@/assets/SuperCOin-removebg-preview.png";
 import { format } from "date-fns";
+import CanvasText from "@/components/CanvasText";
 import { getImageUrl as getImageUrlUtil, FALLBACK_IMAGE } from "@/utils/imageUrl";
 
 const FALLBACK = FALLBACK_IMAGE;
@@ -88,17 +89,17 @@ function OrderRow({
             {brandName}
             {extraItems > 0 && (
               <span className="ml-1.5 inline-block align-middle text-[11px] font-bold px-1.5 py-0.5 rounded-full bg-primary/10 text-primary">
-                +{extraItems} more
+                +<CanvasText value={String(extraItems)} /> more
               </span>
             )}
           </p>
           {isSuperCoin && coinsRedeemed > 0 ? (
             <p className="shrink-0 font-bold text-[13px] text-[#7C3AED] flex items-center gap-1">
-              {coinsRedeemed} <img loading="lazy" decoding="async" src={superCoinIcon} alt="" className="h-3.5 w-3.5 inline-block" />
+              <CanvasText value={String(coinsRedeemed)} /> <img loading="lazy" decoding="async" src={superCoinIcon} alt="" className="h-3.5 w-3.5 inline-block" />
             </p>
           ) : (
             <p className="shrink-0 font-bold text-[13px] text-black">
-              ₹{amount.toLocaleString("en-IN")}
+              <CanvasText value={`₹${amount.toLocaleString("en-IN")}`} />
             </p>
           )}
         </div>

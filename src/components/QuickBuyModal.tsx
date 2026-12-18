@@ -7,6 +7,7 @@ import { useBrandDetails } from "@/hooks/useBrandDetails";
 import PayUsingSheet from "@/components/PayUsingSheet";
 import { inlineCardCheckoutUrl } from "@/components/InlineCardCheckout";
 import PayUsingField, { payMethodSubtext } from "@/components/PayUsingField";
+import CanvasText from "@/components/CanvasText";
 import { easebuzzPaymentModes } from "@/lib/paymentModes";
 import { useAuthContext } from "@/contexts/AuthContext";
 import { useCreateOrder } from "@/hooks/useCreateOrder";
@@ -464,7 +465,7 @@ const isProcessing =
                 </div>
                 {error && (
                   <p className="text-xs text-red-600 dark:text-red-400 mt-1">
-                    {error}
+                    <CanvasText value={error} />
                   </p>
                 )}
               </div>
@@ -476,7 +477,7 @@ const isProcessing =
                 Quantity
                 {brand?.Discount && Number(brand.Discount) > 0 && (
                   <span className="ml-auto flex items-center gap-1 bg-purple-600 text-white px-2 py-1 rounded-md text-xs font-bold">
-                    â­ {Number(brand.Discount).toFixed(1)}% Cashback
+                    â­ <CanvasText value={`${Number(brand.Discount).toFixed(1)}%`} /> Cashback
                   </span>
                 )}
               </label>
@@ -505,7 +506,7 @@ const isProcessing =
               </div>
               {quantity >= MAX_QUANTITY_PER_ITEM && (
                 <p className="mt-1 text-xs text-muted-foreground">
-                  Maximum {MAX_QUANTITY_PER_ITEM} of the same gift card per order.
+                  Maximum <CanvasText value={String(MAX_QUANTITY_PER_ITEM)} /> of the same gift card per order.
                 </p>
               )}
             </div>
@@ -516,7 +517,7 @@ const isProcessing =
                 <div className="flex items-center justify-between">
                   <span className="text-sm text-muted-foreground">Total Amount</span>
                   <span className="text-2xl font-bold text-primary">
-                    ₹{(Number(amount) * quantity).toLocaleString()}
+                    <CanvasText value={`₹${(Number(amount) * quantity).toLocaleString()}`} />
                   </span>
                 </div>
               </div>

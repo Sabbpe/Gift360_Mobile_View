@@ -2,6 +2,7 @@ import React, { useEffect, useState } from 'react';
 import type { Brand } from '@/types/brand';
 import BuyButton from './BuyButton';
 import QuickBuyModal from '@/components/QuickBuyModal';
+import CanvasText from '@/components/CanvasText';
 import { getImageUrl, FALLBACK_IMAGE } from '@/utils/imageUrl';
 import superCoinImg from "@/assets/SuperCOin-removebg-preview.png";
 import { isSuperCoinExcludedById, isSuperCoinExcluded } from "@/lib/supercoin-excluded-brands";
@@ -69,7 +70,7 @@ export default function ProductCard({ brand, onBuy, variant = 'category' }: { br
             <div className="min-w-0" style={{ flex: 1 }}>
               <div style={{ display: 'flex', flexDirection: 'column', gap: 2 }}>
                 <span className="text-[12px] font-semibold text-[#111827] truncate">{brand.BrandName}</span>
-                <span className="text-[11px] text-[#6B7280] truncate">{priceValue > 0 ? `₹${priceValue.toLocaleString()} Voucher` : 'Voucher'}</span>
+                <span className="text-[11px] text-[#6B7280] truncate">{priceValue > 0 ? <><CanvasText value={`₹${priceValue.toLocaleString()}`} /> Voucher</> : 'Voucher'}</span>
               </div>
             </div>
           </div>
@@ -77,7 +78,7 @@ export default function ProductCard({ brand, onBuy, variant = 'category' }: { br
           <div style={{ height: 1, background: '#E5E7EB', marginTop: 6, marginBottom: 6 }} />
 
           <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
-            <div className="text-[12px] font-bold text-[#111827]">{priceValue > 0 ? `₹${priceValue.toLocaleString()}` : '-'}</div>
+            <div className="text-[12px] font-bold text-[#111827]">{priceValue > 0 ? <CanvasText value={`₹${priceValue.toLocaleString()}`} /> : '-'}</div>
             <button
               onClick={() => { if (onBuy) onBuy(brand.BrandId); else setShowQuickBuy(true); }}
               style={{ background: 'linear-gradient(90deg,#7C3AED,#3B82F6)', color: 'white', padding: '6px 10px', borderRadius: 18, fontSize: 11, fontWeight: 600 }}
@@ -117,7 +118,7 @@ export default function ProductCard({ brand, onBuy, variant = 'category' }: { br
         <div className="border-t my-2.5" />
 
         <div className="flex justify-between items-center mt-1">
-          <div className="font-semibold text-base">{price > 0 ? `₹${price.toLocaleString()}` : '-'}</div>
+          <div className="font-semibold text-base">{price > 0 ? <CanvasText value={`₹${price.toLocaleString()}`} /> : '-'}</div>
           <BuyButton
             className="py-1.5 px-2.5 text-[12px] font-semibold rounded-full bg-gradient-to-r from-[#7C3AED] to-[#3B82F6] text-white flex-shrink-0"
             onClick={() => {

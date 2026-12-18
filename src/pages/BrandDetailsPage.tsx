@@ -33,6 +33,7 @@ import { useBrandGuardRail } from "@/hooks/useBrandGuardRail";
 import type { NearbyStoreRequest } from "@/types/store";
 import { useNearbyStores } from "@/hooks/useNearbyStores";
 import { getUserLocation } from "@/utils/geolocation";
+import CanvasText from "@/components/CanvasText";
 
 // Store-card helpers ---------------------------------------------------------
 const tidyAddress = (raw: string | null | undefined): string => {
@@ -818,7 +819,7 @@ return (
           {guardRailExceeded
             ? "Limit Exceeded"
             : isValidAmount()
-            ? `Add ₹${(Number(amount) * quantity).toLocaleString()}`
+            ? <>Add <CanvasText value={`₹${(Number(amount) * quantity).toLocaleString()}`} /></>
             : "Add to Cart"}
         </button>
       </div>
@@ -870,7 +871,7 @@ return (
                             <svg className="w-3 h-3" fill="currentColor" viewBox="0 0 20 20">
                               <path d="M9.049 2.927c.3-.921 1.603-.921 1.902 0l1.07 3.292a1 1 0 00.95.69h3.462c.969 0 1.371 1.24.588 1.81l-2.8 2.034a1 1 0 00-.364 1.118l1.07 3.292c.3.921-.755 1.688-1.54 1.118l-2.8-2.034a1 1 0 00-1.175 0l-2.8 2.034c-.784.57-1.838-.197-1.539-1.118l1.07-3.292a1 1 0 00-.364-1.118L2.98 8.72c-.783-.57-.38-1.81.588-1.81h3.461a1 1 0 00.951-.69l1.07-3.292z" />
                             </svg>
-                            {brand.Discount.toFixed(1)}% Cashback
+                            <CanvasText value={`${brand.Discount.toFixed(1)}%`} /> Cashback
                           </span>
                         )}
                       </div>
@@ -902,7 +903,7 @@ return (
                 )}
                 {isVariableType && (
                   <p className="text-sm text-muted-foreground mb-4">
-                    ₹{minPrice.toLocaleString()} - ₹{maxPrice.toLocaleString()}
+                    <CanvasText value={`₹${minPrice.toLocaleString()}`} /> - <CanvasText value={`₹${maxPrice.toLocaleString()}`} />
                   </p>
                 )}
 
@@ -938,7 +939,7 @@ return (
               }
             `}
           >
-            ₹{denomination.toLocaleString()}
+            <CanvasText value={`₹${denomination.toLocaleString()}`} />
           </button>
         ))
       ) : (
@@ -993,15 +994,15 @@ return (
                         }}
                       />
                       <div className="flex justify-between text-xs text-muted-foreground mt-1">
-                        <span>₹{minPrice.toLocaleString()}</span>
-                        <span>₹{maxPrice.toLocaleString()}</span>
+                        <span><CanvasText value={`₹${minPrice.toLocaleString()}`} /></span>
+                        <span><CanvasText value={`₹${maxPrice.toLocaleString()}`} /></span>
                       </div>
                     </div>
                     
                     {error && (
                       <div className="flex gap-2 bg-red-500/10 border border-red-500/20 rounded-lg p-3 text-red-600 dark:text-red-400 text-sm mt-2">
                         <AlertCircle className="h-4 w-4 flex-shrink-0 mt-0.5" />
-                        <span>{error}</span>
+                        <span><CanvasText value={error} /></span>
                       </div>
                     )}
                   </div>
@@ -1042,7 +1043,7 @@ return (
                   </div>
                   {quantity >= MAX_QUANTITY_PER_ITEM && (
                     <p className="mt-1 text-xs text-muted-foreground">
-                      Maximum {MAX_QUANTITY_PER_ITEM} of the same gift card per order.
+                      Maximum <CanvasText value={String(MAX_QUANTITY_PER_ITEM)} /> of the same gift card per order.
                     </p>
                   )}
                 </div>
@@ -1101,7 +1102,7 @@ return (
           animate={{ scale: 1, opacity: 1 }}
           className="text-3xl sm:text-4xl font-black text-gray-900 dark:text-white"
         >
-          ₹{cashbackCalculation.totalAmount.toLocaleString()}
+          <CanvasText value={`₹${cashbackCalculation.totalAmount.toLocaleString()}`} />
         </motion.div>
       </div>
 
@@ -1137,7 +1138,7 @@ return (
                 transition={{ type: "spring", bounce: 0.5 }}
                 className="text-2xl font-black text-emerald-600 dark:text-emerald-400"
               >
-                {cashbackCalculation.points}
+                <CanvasText value={String(cashbackCalculation.points)} />
                 <span className="text-sm font-medium ml-1">Points</span>
               </motion.div>
             </div>
@@ -1150,7 +1151,7 @@ return (
           >
             <div className="w-16 h-16 rounded-full border-4 border-emerald-500 bg-emerald-100 dark:bg-emerald-900 flex flex-col items-center justify-center rotate-12 shadow-lg">
               <div className="text-xl font-black text-emerald-700 dark:text-emerald-300">
-                {cashbackCalculation.percentage}%
+                <CanvasText value={`${cashbackCalculation.percentage}%`} />
               </div>
               <div className="text-[10px] font-bold text-emerald-600 dark:text-emerald-400 uppercase">
                 CASHBACK
@@ -1432,7 +1433,7 @@ return (
                 )}
                 {isVariableType && (
                   <p className="text-sm text-muted-foreground mb-6">
-                    Enter an amount between ₹{minPrice.toLocaleString()} and ₹{maxPrice.toLocaleString()}
+                    Enter an amount between <CanvasText value={`₹${minPrice.toLocaleString()}`} /> and <CanvasText value={`₹${maxPrice.toLocaleString()}`} />
                   </p>
                 )}
 
@@ -1467,7 +1468,7 @@ return (
               }
             `}
           >
-            ₹{denomination.toLocaleString()}
+            <CanvasText value={`₹${denomination.toLocaleString()}`} />
           </button>
         ))
       ) : (
@@ -1522,15 +1523,15 @@ return (
                         }}
                       />
                       <div className="flex justify-between text-xs text-muted-foreground mt-2">
-                        <span>₹{minPrice.toLocaleString()}</span>
-                        <span>₹{maxPrice.toLocaleString()}</span>
+                        <span><CanvasText value={`₹${minPrice.toLocaleString()}`} /></span>
+                        <span><CanvasText value={`₹${maxPrice.toLocaleString()}`} /></span>
                       </div>
                     </div>
                     
                     {error && (
                       <div className="flex gap-2 bg-red-500/10 border border-red-500/20 rounded-lg p-3 text-red-600 dark:text-red-400 text-sm mt-2">
                         <AlertCircle className="h-4 w-4 flex-shrink-0 mt-0.5" />
-                        <span>{error}</span>
+                        <span><CanvasText value={error} /></span>
                       </div>
                     )}
                   </div>
@@ -1571,7 +1572,7 @@ return (
                   </div>
                   {quantity >= MAX_QUANTITY_PER_ITEM && (
                     <p className="mt-1 text-xs text-muted-foreground">
-                      Maximum {MAX_QUANTITY_PER_ITEM} of the same gift card per order.
+                      Maximum <CanvasText value={String(MAX_QUANTITY_PER_ITEM)} /> of the same gift card per order.
                     </p>
                   )}
                 </div>
@@ -1630,7 +1631,7 @@ return (
           animate={{ scale: 1, opacity: 1 }}
           className="text-4xl font-black text-gray-900 dark:text-white"
         >
-          ₹{cashbackCalculation.totalAmount.toLocaleString()}
+          <CanvasText value={`₹${cashbackCalculation.totalAmount.toLocaleString()}`} />
         </motion.div>
       </div>
 
@@ -1666,7 +1667,7 @@ return (
                 transition={{ type: "spring", bounce: 0.5 }}
                 className="text-3xl font-black text-emerald-600 dark:text-emerald-400"
               >
-                {cashbackCalculation.points}
+                <CanvasText value={String(cashbackCalculation.points)} />
                 <span className="text-base font-medium ml-1">Points</span>
               </motion.div>
             </div>
@@ -1679,7 +1680,7 @@ return (
           >
             <div className="w-20 h-20 rounded-full border-4 border-emerald-500 bg-emerald-100 dark:bg-emerald-900 flex flex-col items-center justify-center rotate-12 shadow-lg">
               <div className="text-2xl font-black text-emerald-700 dark:text-emerald-300">
-                {cashbackCalculation.percentage}%
+                <CanvasText value={`${cashbackCalculation.percentage}%`} />
               </div>
               <div className="text-[11px] font-bold text-emerald-600 dark:text-emerald-400 uppercase">
                 CASHBACK

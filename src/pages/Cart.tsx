@@ -21,6 +21,7 @@ import { useSuperCoinEarnEstimate } from "@/hooks/useSuperCoinEarnEstimate";
 import PayUsingSheet, { preferenceLabel, type PaymentPreference, type ValidatedPayment } from "@/components/PayUsingSheet";
 import { inlineCardCheckoutUrl } from "@/components/InlineCardCheckout";
 import PayUsingField, { payMethodSubtext } from "@/components/PayUsingField";
+import CanvasText from "@/components/CanvasText";
 import { trackEvent } from "@/lib/analytics";
 import { useBackendPaymentInitiation } from "@/hooks/useBackendPaymentInitiation";
 import { useFetchWallet } from "@/hooks/useFetchWallet";
@@ -2409,7 +2410,7 @@ const scBalance = useStoredSuperCoinBalance(user?.clientId, user?.mobile);
                             {item.brandName}
                           </h3>
                           <p className="text-xs sm:text-sm cart-text-secondary">
-                            ₹{item.unitValue.toFixed(2)} each
+                            <CanvasText value={`₹${item.unitValue.toFixed(2)}`} /> each
                           </p>
                         </div>
 
@@ -2434,7 +2435,7 @@ const scBalance = useStoredSuperCoinBalance(user?.clientId, user?.mobile);
                           </button>
 
                           <span className="w-7 text-center font-bold text-sm sm:text-base cart-text-primary">
-                            {item.quantity}
+                            <CanvasText value={String(item.quantity)} />
                           </span>
 
                           <button
@@ -2448,7 +2449,7 @@ const scBalance = useStoredSuperCoinBalance(user?.clientId, user?.mobile);
                         </div>
 
                         <p className="text-lg sm:text-xl font-extrabold text-[var(--cart-primary)]">
-                          ₹{item.lineTotal.toFixed(2)}
+                          <CanvasText value={`₹${item.lineTotal.toFixed(2)}`} />
                         </p>
 
                       </div>
@@ -2530,8 +2531,8 @@ const scBalance = useStoredSuperCoinBalance(user?.clientId, user?.mobile);
                   {/* Rate, same slot in both modes */}
                   <p className="-mt-1 text-center text-xs font-medium text-muted-foreground">
                     {(rewardMode === 'cashbackWallet' || allItemsSuperCoinExcluded)
-                      ? "Earn cashback points · 1 point = ₹1"
-                      : `${scRateText ? `${scRateText} · ` : ""}up to ${displayCapPercent}% of voucher value`}
+                      ? <>Earn cashback points · 1 point = <CanvasText value="₹1" /></>
+                      : <><CanvasText value={scRateText} />{scRateText ? " · " : ""}up to <CanvasText value={`${displayCapPercent}%`} /> of voucher value</>}
                   </p>
 
                   {/* One redeem control per mode, same footprint */}
@@ -2548,9 +2549,14 @@ const scBalance = useStoredSuperCoinBalance(user?.clientId, user?.mobile);
                       <span className="min-w-0 flex-1">
                         <span className="block text-sm font-semibold cart-text-primary">Use cashback points</span>
                         <span className="block text-xs text-muted-foreground">
-                          {walletBalance > 0
-                            ? `${walletBalance.toFixed(2)} points available · use up to ${maxWalletUsage.toFixed(2)} here`
-                            : "No cashback points yet"}
+                          {walletBalance > 0 ? (
+                            <>
+                              <CanvasText value={walletBalance.toFixed(2)} /> points available · use up to{" "}
+                              <CanvasText value={maxWalletUsage.toFixed(2)} /> here
+                            </>
+                          ) : (
+                            "No cashback points yet"
+                          )}
                         </span>
                       </span>
                       <span className={`relative h-6 w-11 shrink-0 rounded-full transition-colors ${useWalletBalance ? 'bg-[var(--cart-primary)]' : 'bg-gray-300'}`}>
@@ -2560,13 +2566,17 @@ const scBalance = useStoredSuperCoinBalance(user?.clientId, user?.mobile);
                         <img loading="lazy" decoding="async" src={superCoinIcon} alt="" className="h-4 w-4 shrink-0 object-contain anim-sc-wiggle" />
                         <span className="text-muted-foreground">SuperCoins balance:</span>
                         <span className="font-bold tabular-nums text-[var(--cart-primary)]">
-                          {scBalance.isLoading
-                            ? "…"
-                            : scBalance.data == null
-                            ? "—"
-                            : scBalance.data === "NA"
-                            ? "NA"
-                            : scBalance.data.toLocaleString("en-IN", { maximumFractionDigits: 2 })}
+                          <CanvasText
+                            value={
+                              scBalance.isLoading
+                                ? "…"
+                                : scBalance.data == null
+                                ? "—"
+                                : scBalance.data === "NA"
+                                ? "NA"
+                                : scBalance.data.toLocaleString("en-IN", { maximumFractionDigits: 2 })
+                            }
+                          />
                         </span>
                       </span>
                     </button>
@@ -2592,11 +2602,12 @@ const scBalance = useStoredSuperCoinBalance(user?.clientId, user?.mobile);
                           <img loading="lazy" decoding="async" src={superCoinIcon} alt="" className="h-5 w-5 shrink-0" />
                           <span className="min-w-0 flex-1">
                             <span className="block text-sm font-semibold text-[#7C3AED]">
-                              {Math.round(superCoinHoldContext?.amount ?? 0)} coins applied · saving ₹{superCoinDeduction.toFixed(2)}
+                              <CanvasText value={`${Math.round(superCoinHoldContext?.amount ?? 0)} coins`} />{" "}
+                              applied · saving <CanvasText value={`₹${superCoinDeduction.toFixed(2)}`} />
                             </span>
                             {transactionTime && !countdown.expired && (
                               <span className="flex items-center gap-1 text-xs text-[#7C3AED]">
-                                <Clock className="h-3 w-3" /> Pay within {countdown.display}
+                                <Clock className="h-3 w-3" /> Pay within <CanvasText value={countdown.display} />
                               </span>
                             )}
                           </span>
@@ -2621,7 +2632,7 @@ const scBalance = useStoredSuperCoinBalance(user?.clientId, user?.mobile);
                               Use SuperCoins
                             </span>
                             <span className="text-sm font-bold tabular-nums text-[#7C3AED]">
-                              {scPreviewOff ? 0 : selectedSCCoins} coins
+                              <CanvasText value={`${scPreviewOff ? 0 : selectedSCCoins} coins`} />
                             </span>
                           </div>
                           <input
@@ -2647,7 +2658,7 @@ const scBalance = useStoredSuperCoinBalance(user?.clientId, user?.mobile);
                             }}
                           />
                           <div className="flex items-center justify-between text-xs text-muted-foreground">
-                            <span>Balance {superCoinState.balance.toFixed(0)} · max {maxSCCoins}</span>
+                            <span>Balance <CanvasText value={superCoinState.balance.toFixed(0)} /> · max <CanvasText value={String(maxSCCoins)} /></span>
                           </div>
                         </>
                       )}
@@ -2666,23 +2677,31 @@ const scBalance = useStoredSuperCoinBalance(user?.clientId, user?.mobile);
                   <div className="space-y-1.5 border-t border-black/5 pt-3 text-sm">
                     <div className="flex items-center justify-between">
                       <span className="cart-text-secondary">Subtotal</span>
-                      <span className="font-medium cart-text-primary">₹{subtotal.toFixed(2)}</span>
+                      <span className="font-medium cart-text-primary">
+                        <CanvasText value={`₹${subtotal.toFixed(2)}`} />
+                      </span>
                     </div>
                     {appliedCoupon && couponDiscount > 0 && (
                       <div className="flex items-center justify-between text-[var(--cart-primary)]">
                         <span>Coupon ({appliedCoupon.code})</span>
-                        <span className="font-medium">-₹{couponDiscount.toFixed(2)}</span>
+                        <span className="font-medium">
+                          <CanvasText value={`-₹${couponDiscount.toFixed(2)}`} />
+                        </span>
                       </div>
                     )}
                     <div className={`flex items-center justify-between ${displayRedeem > 0 ? 'text-emerald-600' : 'text-muted-foreground'}`}>
                       <span>{redeemLabel}</span>
-                      <span className="font-medium tabular-nums">-₹{displayRedeem.toFixed(2)}</span>
+                      <span className="font-medium tabular-nums">
+                        <CanvasText value={`-₹${displayRedeem.toFixed(2)}`} />
+                      </span>
                     </div>
                     <div className="flex items-center justify-between">
                       <span className="cart-text-secondary">
                         Platform fee{useMethodFee && activePaymentMethod && displayCash > 0 ? ` · ${activePaymentMethod.label}` : ""}
                       </span>
-                      <span className="font-medium cart-text-primary tabular-nums">₹{displayFee.toFixed(2)}</span>
+                      <span className="font-medium cart-text-primary tabular-nums">
+                        <CanvasText value={`₹${displayFee.toFixed(2)}`} />
+                      </span>
                     </div>
                   </div>
 
@@ -2690,14 +2709,14 @@ const scBalance = useStoredSuperCoinBalance(user?.clientId, user?.mobile);
                     <div className="flex items-end justify-between">
                       <p className="text-xs font-semibold uppercase tracking-wide cart-text-secondary">Total to pay</p>
                       <span className="text-3xl font-extrabold leading-none tabular-nums text-[var(--cart-primary)]">
-                        ₹{displayTotal.toFixed(2)}
+                        <CanvasText value={`₹${displayTotal.toFixed(2)}`} />
                       </span>
                     </div>
                     <p className="mt-2 flex items-center justify-center gap-1 rounded-xl bg-emerald-50 px-3 py-1.5 text-xs font-semibold text-emerald-700">
                       {rewardMode === 'superCoins' && !allItemsSuperCoinExcluded && (
                         <img loading="lazy" decoding="async" src={superCoinIcon} alt="" className="h-3.5 w-3.5" />
                       )}
-                      {earnText}
+                      <CanvasText value={earnText} />
                     </p>
                   </div>
 
@@ -2745,7 +2764,9 @@ const scBalance = useStoredSuperCoinBalance(user?.clientId, user?.mobile);
                   <div className="flex flex-1 flex-col justify-between">
                     <div className="voucher-tab-card-copy">
                       <h3 className="truncate text-[16px] font-semibold leading-[100%] tracking-[0%] text-black">{item.brandName} E-Gift Cards</h3>
-                      <p className="mt-2 text-[40px] font-medium leading-[20px] text-black">₹ {item.unitValue}</p>
+                      <p className="mt-2 text-[40px] font-medium leading-[20px] text-black">
+                        <CanvasText value={`₹ ${item.unitValue}`} />
+                      </p>
                     </div>
                     <div className="flex items-end justify-between gap-3">
                       <div className="max-w-[150px] truncate rounded-[999px] bg-[#EDE9FE] px-4 py-2 text-[12px] font-semibold leading-[100%] tracking-[0%] text-[#5B3FFF]">
@@ -2829,7 +2850,7 @@ const scBalance = useStoredSuperCoinBalance(user?.clientId, user?.mobile);
             <div className="min-w-0 flex-1">
               <p className="text-[11px] font-semibold uppercase tracking-wide text-[#6B7280]">Total</p>
               <p className="text-xl font-extrabold leading-tight tabular-nums text-[var(--cart-primary)]">
-                ₹{displayTotal.toFixed(2)}
+                <CanvasText value={`₹${displayTotal.toFixed(2)}`} />
               </p>
             </div>
             <button
@@ -2858,9 +2879,9 @@ const scBalance = useStoredSuperCoinBalance(user?.clientId, user?.mobile);
               <div>
                 <p className="text-xs font-semibold uppercase tracking-wide text-[#6B7280]">You pay</p>
                 <p className="text-3xl font-extrabold leading-tight tabular-nums text-[var(--cart-primary)]">
-                  ₹{displayTotal.toFixed(2)}
+                  <CanvasText value={`₹${displayTotal.toFixed(2)}`} />
                 </p>
-                <p className="text-xs font-semibold text-emerald-700">{earnText}</p>
+                <p className="text-xs font-semibold text-emerald-700"><CanvasText value={earnText} /></p>
               </div>
               <button
                 type="button"
@@ -2889,12 +2910,21 @@ const scBalance = useStoredSuperCoinBalance(user?.clientId, user?.mobile);
         <AlertDialogContent>
           <AlertDialogHeader>
             <AlertDialogTitle>
-              {cartCoinsOnly ? `Pay with ${cartCoinsRequired} SuperCoins?` : `Use ${selectedSCCoins} SuperCoins?`}
+              {cartCoinsOnly ? (
+                <>Pay with <CanvasText value={String(cartCoinsRequired)} /> SuperCoins?</>
+              ) : (
+                <>Use <CanvasText value={String(selectedSCCoins)} /> SuperCoins?</>
+              )}
             </AlertDialogTitle>
             <AlertDialogDescription>
-              {cartCoinsOnly
-                ? "We'll confirm with a quick Flipkart OTP and buy your voucher with SuperCoins. No cash is charged."
-                : `Save ₹${scPreviewDeduction.toFixed(2)} now. We'll confirm with a quick Flipkart OTP, then automatically start payment of ₹${displayTotal.toFixed(2)} via ${preferredPayment ? preferenceLabel(preferredPayment, paymentMethods) : "your chosen method"}.`}
+              {cartCoinsOnly ? (
+                "We'll confirm with a quick Flipkart OTP and buy your voucher with SuperCoins. No cash is charged."
+              ) : (
+                <>
+                  Save <CanvasText value={`₹${scPreviewDeduction.toFixed(2)}`} /> now. We'll confirm with a quick Flipkart OTP, then automatically start payment of{" "}
+                  <CanvasText value={`₹${displayTotal.toFixed(2)}`} /> via {preferredPayment ? preferenceLabel(preferredPayment, paymentMethods) : "your chosen method"}.
+                </>
+              )}
             </AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>

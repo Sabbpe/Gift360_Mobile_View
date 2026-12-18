@@ -20,6 +20,7 @@ import scScrollableNewImg from "@/assets/ScScrollableNew.png";
 import type { OrderRequest } from "@/types/cart";
 import { brandApi } from "@/lib/valuedesignApi";
 import { fullCoinsRequired, percentFromMultiplier } from "@/lib/fullCoinPay";
+import CanvasText from "@/components/CanvasText";
 
 type Props = {
   open: boolean;
@@ -631,7 +632,7 @@ export default function SuperCoinsBrandModal({ open, brandId, onClose }: Props) 
                     </p>
                   ) : orderDetailsCoinsEarned != null ? (
                     <p className="mt-1 text-sm text-[#7C3AED]">
-                      You earned {orderDetailsCoinsEarned.toFixed(2)} SuperCoins for this order.
+                      You earned <CanvasText value={orderDetailsCoinsEarned.toFixed(2)} /> SuperCoins for this order.
                     </p>
                   ) : (
                     <p className="mt-1 text-sm text-[#7C3AED]">
@@ -645,13 +646,13 @@ export default function SuperCoinsBrandModal({ open, brandId, onClose }: Props) 
                   {burnResultData.balance != null && (
                     <p className="text-[13px] text-black font-bold flex items-center gap-1.5">
                       <img loading="lazy" decoding="async" src={superCoinIcon} alt="" className="h-3.5 w-3.5 inline" />
-                      Balance: {burnResultData.balance} coins
+                      Balance: <CanvasText value={String(burnResultData.balance)} /> coins
                     </p>
                   )}
                   {burnResultData.coinsRedeemed != null && (
                     <p className="text-[13px] text-black font-bold flex items-center gap-1.5">
                       <img loading="lazy" decoding="async" src={superCoinIcon} alt="" className="h-3.5 w-3.5 inline" />
-                      Redeemed: {burnResultData.coinsRedeemed} coins
+                      Redeemed: <CanvasText value={String(burnResultData.coinsRedeemed)} /> coins
                     </p>
                   )}
                 </div>
@@ -710,7 +711,7 @@ export default function SuperCoinsBrandModal({ open, brandId, onClose }: Props) 
                 <div className="mt-3 w-full max-w-[320px] rounded-lg border bg-[rgba(151,71,255,0.08)] border-[rgba(151,71,255,0.25)] p-3">
                   <div className="flex items-center gap-2 text-sm text-[#7C3AED] font-medium">
                     <img loading="lazy" decoding="async" src={superCoinIcon} alt="" className="h-4 w-4" />
-                    <span>Your SuperCoins balance: <span className="font-semibold">{burnError.balance}</span></span>
+                      <span>Your SuperCoins balance: <span className="font-semibold"><CanvasText value={String(burnError.balance)} /></span></span>
                   </div>
                 </div>
               )}
@@ -821,7 +822,7 @@ export default function SuperCoinsBrandModal({ open, brandId, onClose }: Props) 
                     <div className="mt-2 flex items-start gap-2 rounded-[9px] border border-[#E8DCFF] bg-[#F8F4FF] px-2.5 py-2">
                       <img loading="lazy" decoding="async" src={superCoinIcon} alt="" className="mt-0.5 h-3.5 w-3.5 shrink-0" />
                       <p className="text-[11px] font-medium leading-[15px] text-[#6B46A5]">
-                        Buy vouchers starting at ₹100 and earn up to 5% coinback in SuperCoins!
+                        Buy vouchers starting at <CanvasText value="₹100" /> and earn up to <CanvasText value="5%" /> coinback in SuperCoins!
                       </p>
                     </div>
                   )}
@@ -830,13 +831,13 @@ export default function SuperCoinsBrandModal({ open, brandId, onClose }: Props) 
                     <div className="mt-[4px]">
                       <div className="flex flex-wrap gap-[6px]">
                         <button className="h-[34px] rounded-[8px] border-2 border-[#9747FF] bg-[#9747FF] px-3 text-[12px] font-semibold leading-[18px] text-white shadow-lg">
-                          {formatCurrency(min)}
+                          <CanvasText value={formatCurrency(min)} />
                         </button>
                       </div>
                       {discountPercent > 0 && !isCashEarn && (
                         <div className="mt-[2px]">
                           <span className="relative inline-block rounded text-[15px] font-medium leading-[22px] text-[#10B981]">
-                            +{formatCurrency(Math.round(min * discountPercent / 100))} cashback
+                            +<CanvasText value={formatCurrency(Math.round(min * discountPercent / 100))} /> cashback
                           </span>
                         </div>
                       )}
@@ -856,7 +857,7 @@ export default function SuperCoinsBrandModal({ open, brandId, onClose }: Props) 
                                   : "border-[#DAD5FF] bg-white text-[#3E3E3E] hover:border-[#9747FF]"
                               }`}
                             >
-                              {formatCurrency(denom)}
+                              <CanvasText value={formatCurrency(denom)} />
                             </button>
                           );
                         })}
@@ -866,7 +867,7 @@ export default function SuperCoinsBrandModal({ open, brandId, onClose }: Props) 
                     <div className="mt-[4px]">
                       <div className="mb-[6px] flex items-center gap-[4px] text-[12px] font-medium leading-[16px] text-[#555]">
                         <span className="inline-block h-[4px] w-[4px] rounded-full bg-[#9747FF]" />
-                        Enter amount between {formatCurrency(min)} - {formatCurrency(max)}
+                        Enter amount between <CanvasText value={formatCurrency(min)} /> - <CanvasText value={formatCurrency(max)} />
                       </div>
                       <input
                         type="text"
@@ -890,23 +891,23 @@ export default function SuperCoinsBrandModal({ open, brandId, onClose }: Props) 
                       />
                       {amount !== 0 && !isAmountValid && (
                         <p className="mt-1 text-[11px] text-red-500">
-                          Enter an amount from {formatCurrency(min)} to {formatCurrency(max)}.
+                          Enter an amount from <CanvasText value={formatCurrency(min)} /> to <CanvasText value={formatCurrency(max)} />.
                         </p>
                       )}
                       {isAmountValid && discountPercent > 0 && !isCashEarn && (
                         <p className="mt-[4px] text-right text-[11px] font-medium text-[#10B981]">
-                          +{formatCurrency(Math.round(amount * discountPercent / 100))} cashback
+                          +<CanvasText value={formatCurrency(Math.round(amount * discountPercent / 100))} /> cashback
                         </p>
                       )}
                       <div className="mt-[4px] flex justify-between text-[10px] leading-[12px] text-black">
-                        <span>Min {formatCurrency(min)}</span>
-                        <span>Max {formatCurrency(max)}</span>
+                        <span>Min <CanvasText value={formatCurrency(min)} /></span>
+                        <span>Max <CanvasText value={formatCurrency(max)} /></span>
                       </div>
                       {!isCashEarn && (
                       <div className="mt-[6px] flex items-center justify-center gap-1.5 text-[11px] font-semibold leading-[15px] text-[#7C3AED]">
-                        <span>Earn upto 5% SuperCoins</span>
+                        <span>Earn upto <CanvasText value="5%" /> SuperCoins</span>
                         <img loading="lazy" decoding="async" src={superCoinIcon} alt="" className="h-3.5 w-3.5 inline-block" />
-                        <span>max 100 SuperCoins</span>
+                        <span>max <CanvasText value="100" /> SuperCoins</span>
                       </div>
                       )}
                     </div>
@@ -943,9 +944,10 @@ export default function SuperCoinsBrandModal({ open, brandId, onClose }: Props) 
                     </div>
 
                     <div className="mt-[8px] text-center text-[15px] leading-[22px] text-black">
-                      Total: {formatCurrency(amount)} x {quantity} ={" "}
+                      Total: <CanvasText value={formatCurrency(amount)} /> x{" "}
+                      <CanvasText value={String(quantity)} /> ={" "}
                       <span className="font-semibold text-[#9747FF]">
-                        {formatCurrency(totalVoucherValue)}
+                        <CanvasText value={formatCurrency(totalVoucherValue)} />
                       </span>
                     </div>
                   </div>
@@ -971,7 +973,7 @@ export default function SuperCoinsBrandModal({ open, brandId, onClose }: Props) 
                     <div className="mb-3 flex items-start gap-2 rounded-[9px] border border-[#E8DCFF] bg-[#F8F4FF] px-2.5 py-2">
                       <img loading="lazy" decoding="async" src={superCoinIcon} alt="" className="mt-0.5 h-3.5 w-3.5 shrink-0" />
                       <p className="text-[11px] font-medium leading-[15px] text-[#6B46A5]">
-                        Pay with UPI or card and earn {cashEarnPercent > 0 ? `${cashEarnPercent}% ` : ""}back in SuperCoins.
+                        Pay with UPI or card and earn {cashEarnPercent > 0 ? <><CanvasText value={`${cashEarnPercent}%`} /> </> : ""}back in SuperCoins.
                         You earn SuperCoins instead of wallet cashback on this order.
                       </p>
                     </div>
@@ -979,7 +981,7 @@ export default function SuperCoinsBrandModal({ open, brandId, onClose }: Props) 
                       <div className="mb-3 flex items-center justify-between">
                         <span className="flex items-center gap-1 text-[12px] font-medium text-[#667085]">
                           <img loading="lazy" decoding="async" src={superCoinIcon} alt="" className="h-3.5 w-3.5" />
-                          You earn about {cashEarnCoins.toFixed(2)} SuperCoins
+                          You earn about <CanvasText value={cashEarnCoins.toFixed(2)} /> SuperCoins
                         </span>
                       </div>
                     )}
@@ -992,7 +994,7 @@ export default function SuperCoinsBrandModal({ open, brandId, onClose }: Props) 
                       className="w-full h-[42px] rounded-[10px] bg-[linear-gradient(90deg,#9747FF,#5B2B99)] text-[12px] font-semibold text-white shadow-[0_4px_12px_rgba(151,71,255,0.3)] disabled:opacity-50 disabled:cursor-not-allowed flex items-center justify-center gap-2 whitespace-nowrap px-2"
                     >
                       <img loading="lazy" decoding="async" src={superCoinIcon} alt="" className="h-4 w-4" />
-                      {cashEarnCoins > 0 ? `Buy and earn ${cashEarnCoins.toFixed(2)} SuperCoins` : "Buy and earn SuperCoins"}
+                      {cashEarnCoins > 0 ? <>Buy and earn <CanvasText value={cashEarnCoins.toFixed(2)} /> SuperCoins</> : "Buy and earn SuperCoins"}
                     </button>
                   </div>
                 )}
@@ -1003,7 +1005,7 @@ export default function SuperCoinsBrandModal({ open, brandId, onClose }: Props) 
                     <div className="mb-3 flex items-start gap-2 rounded-[9px] border border-[#E8DCFF] bg-[#F8F4FF] px-2.5 py-2">
                       <img loading="lazy" decoding="async" src={superCoinIcon} alt="" className="mt-0.5 h-3.5 w-3.5 shrink-0" />
                       <p className="text-[11px] font-medium leading-[15px] text-[#6B46A5]">
-                        Pay up to {splitShare}% of this voucher with SuperCoins and the rest with UPI or card.
+                        Pay up to <CanvasText value={`${splitShare}%`} /> of this voucher with SuperCoins and the rest with UPI or card.
                         You choose the split in your cart.
                       </p>
                     </div>
@@ -1028,7 +1030,7 @@ export default function SuperCoinsBrandModal({ open, brandId, onClose }: Props) 
                       <span className="text-[12px] font-medium text-[#667085]">Your balance</span>
                       <span className={`text-[13px] font-bold ${hasEnoughCoins ? "text-emerald-600" : "text-red-500"} flex items-center gap-1`}>
                         <img loading="lazy" decoding="async" src={superCoinIcon} alt="" className="h-4 w-4" />
-                        {superCoinState.balance.toLocaleString("en-IN")}
+                        <CanvasText value={superCoinState.balance.toLocaleString("en-IN")} />
                       </span>
                     </div>
 
@@ -1046,7 +1048,7 @@ export default function SuperCoinsBrandModal({ open, brandId, onClose }: Props) 
                       <div className="mb-3 flex items-center justify-between">
                         <span className="flex items-center gap-1 text-[12px] font-medium text-[#667085]">
                           <img loading="lazy" decoding="async" src={superCoinIcon} alt="" className="h-3.5 w-3.5" />
-                          Earn up to {superCoinsEarnPotential.toFixed(2)} SC
+                          Earn up to <CanvasText value={superCoinsEarnPotential.toFixed(2)} /> SC
                         </span>
                       </div>
                     )}
@@ -1054,7 +1056,7 @@ export default function SuperCoinsBrandModal({ open, brandId, onClose }: Props) 
                       <div aria-live="polite" className="mb-3 flex items-start gap-2 rounded-[9px] border border-[#E8DCFF] bg-[#F8F4FF] px-2.5 py-2">
                         <img loading="lazy" decoding="async" src={superCoinIcon} alt="" className="mt-0.5 h-3.5 w-3.5 shrink-0" />
                         <p className="text-[11px] leading-[15px] text-[#6B46A5]">
-                          This denomination is below ₹100, so it won’t earn SuperCoins. Choose ₹100 or more to qualify.
+                          This denomination is below <CanvasText value="₹100" />, so it won’t earn SuperCoins. Choose <CanvasText value="₹100" /> or more to qualify.
                         </p>
                       </div>
                     )}
@@ -1118,7 +1120,7 @@ export default function SuperCoinsBrandModal({ open, brandId, onClose }: Props) 
                     {transactionTime && !countdown.expired && (
                       <p className="mt-1 text-[12px] font-medium text-[#7C3AED] flex items-center gap-1">
                         <Clock className="h-3 w-3" />
-                        Use within {countdown.display}
+                        Use within <CanvasText value={countdown.display} />
                       </p>
                     )}
                     {countdown.expired && (
@@ -1129,12 +1131,12 @@ export default function SuperCoinsBrandModal({ open, brandId, onClose }: Props) 
                     {superCoinsEarnPotential > 0 && (
                       <p className="mt-1 flex items-center gap-1 text-[12px] font-medium text-[#7C3AED]">
                         <img loading="lazy" decoding="async" src={superCoinIcon} alt="" className="h-3.5 w-3.5" />
-                        Earn up to {superCoinsEarnPotential.toFixed(2)} SC
+                        Earn up to <CanvasText value={superCoinsEarnPotential.toFixed(2)} /> SC
                       </p>
                     )}
                     {showSuperCoinEarnThreshold && (
                       <p aria-live="polite" className="mt-1 text-[11px] leading-[15px] text-[#6B46A5]">
-                        This denomination is below ₹100, so it won’t earn SuperCoins.
+                        This denomination is below <CanvasText value="₹100" />, so it won’t earn SuperCoins.
                       </p>
                     )}
                     <button
