@@ -243,7 +243,7 @@ export function ScratchCard({
     openGate();
   };
 
-  const balanceControl = regionalCurrency === "AED" && credentials?.cardNumber && itemId && (
+  const balanceControl = Boolean(regionalCurrency) && credentials?.cardNumber && itemId && (
     <div className="relative z-10">
       <button type="button" onClick={checkBalance} disabled={balanceLoading}
         className="rounded-full bg-[#1A3052] px-3 py-1.5 text-xs font-semibold text-white disabled:opacity-60">

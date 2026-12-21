@@ -65,6 +65,7 @@ import { useFetchWallet } from "@/hooks/useFetchWallet";
 import { useStoredSuperCoinBalance } from "@/hooks/useStoredSuperCoinBalance";
 import { usePromoFeatures } from "@/hooks/usePromoFeatures";
 import { brandApi } from "@/lib/valuedesignApi";
+import ShoppingMarketSelect from "@/components/ShoppingMarketSelect";
 
 type BrandItem = {
   name: string;
@@ -1088,6 +1089,9 @@ export default function Home() {
   return (
     <>
       <Header />
+      <div className="relative z-40 flex justify-end bg-white px-4 py-2">
+        <ShoppingMarketSelect />
+      </div>
       {isDesktop ? <Hero /> : <MobileHomeScreen />}
     </>
   );

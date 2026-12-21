@@ -20,7 +20,7 @@ restoreStorage(() => {
 });
 
 import { afterEach, describe, expect, it } from "vitest";
-import { catalogueMarkets, getCatalogueMarket, isCatalogueMarket, setCatalogueMarket, type CatalogueMarket } from "../catalogueMarket";
+import { catalogueMarkets, getCatalogueMarket, isCatalogueMarket, isGccSitMarket, setCatalogueMarket, type CatalogueMarket } from "../catalogueMarket";
 
 describe("GCC shopping country", () => {
   afterEach(() => localStorage.clear());
@@ -30,11 +30,16 @@ describe("GCC shopping country", () => {
     expect(getCatalogueMarket()).toBe(market);
   });
 
-  it("uses the matching regional currency and rejects invalid markets", () => {
+  it("exposes AE, OM, and SA as GCC SIT markets", () => {
     expect(catalogueMarkets.AE.currency).toBe("AED");
     expect(catalogueMarkets.OM.currency).toBe("OMR");
     expect(catalogueMarkets.SA.currency).toBe("SAR");
-    for (const value of ["XX", "constructor", "__proto__", null]) expect(isCatalogueMarket(value)).toBe(false);
+    expect(isGccSitMarket("AE")).toBe(true);
+    expect(isGccSitMarket("OM")).toBe(true);
+    expect(isGccSitMarket("SA")).toBe(true);
+    for (const value of ["XX", "constructor", "__proto__", null]) {
+      expect(isCatalogueMarket(value)).toBe(false);
+    }
     localStorage.setItem("gift360.catalogue.market", "XX");
     expect(getCatalogueMarket()).toBe("IN");
   });
