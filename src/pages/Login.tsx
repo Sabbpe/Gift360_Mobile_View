@@ -7,7 +7,12 @@ import { useSendOtp } from "@/hooks/useSendOtp";
 import { useLoginWithOtp } from "@/hooks/useLoginWithOtp";
 import { useAuthContext } from "@/contexts/AuthContext";
 import { useToast } from "@/hooks/use-toast";
-import { catalogueMarkets, isCatalogueMarket, setCatalogueMarket, useCatalogueMarket } from "@/lib/catalogueMarket";
+import ShoppingMarketSelect from "@/components/ShoppingMarketSelect";
+import PhoneCountrySelect, {
+  GCC_PHONE_OTP_UNAVAILABLE,
+  isPhoneOtpSupported,
+  type PhoneCountryCode,
+} from "@/components/PhoneCountrySelect";
 import {
   savePostLoginRedirect, peekPostLoginRedirect, consumePostLoginRedirect,
   savePrefillMobile, consumePrefillMobile,
@@ -18,8 +23,7 @@ export default function Login() {
   const searchParams = useSearch();
   const isSessionExpired = searchParams.includes("session=expired");
   const [mobile, setMobile] = useState(() => consumePrefillMobile());
-  const market = useCatalogueMarket();
-  const [dialCode, setDialCode] = useState("+91");
+  const [phoneCountry, setPhoneCountry] = useState<PhoneCountryCode>("IN");
   const [error, setError] = useState("");
   const [mobileError, setMobileError] = useState("");
   const [otp, setOtp] = useState(["", "", "", ""]);
@@ -55,7 +59,8 @@ export default function Login() {
     }
   }, [isSessionExpired]);
 
-  const validateMobile = (m: string) => /^[0-9]{10}$/.test(m);
+  const phoneOtpSupported = isPhoneOtpSupported(phoneCountry);
+  const validateMobile = (m: string) => phoneOtpSupported && /^[0-9]{10}$/.test(m);
   const validateOtp = (o: string[]) => o.every(d => d.length === 1);
 
   const handleOtpInput = (index: number, value: string) => {
@@ -88,6 +93,7 @@ export default function Login() {
   const handleSendOtp = (e: React.MouseEvent) => {
     e.preventDefault();
     setError(""); setOtpMsg(""); setOtpSent(false); setOtp(["", "", "", ""]);
+    if (!phoneOtpSupported) { setError(GCC_PHONE_OTP_UNAVAILABLE); return; }
     if (!mobile.trim()) { setMobileError("Mobile number is required"); return; }
     if (!validateMobile(mobile)) { setMobileError("Please enter a valid 10-digit mobile number"); return; }
     setMobileError("");
@@ -116,6 +122,7 @@ export default function Login() {
   const handleOtpLogin = (e: React.MouseEvent) => {
     e.preventDefault();
     setError("");
+    if (!phoneOtpSupported) { setError(GCC_PHONE_OTP_UNAVAILABLE); return; }
     const otpStr = otp.join("");
     if (!validateMobile(mobile)) { setError("Please enter a valid mobile number"); return; }
     if (!validateOtp(otp)) { setError("Please enter a valid 4-digit OTP"); return; }
@@ -170,38 +177,25 @@ export default function Login() {
         </div>
       )}
 
-      <label className="mb-2 grid gap-1 text-xs font-medium">
-        Shopping country
-        <select className="h-9 rounded-[10px] border border-[#D9D9D9] bg-white px-2.5"
-          value={market} onChange={event => {
-            if (isCatalogueMarket(event.target.value)) setCatalogueMarket(event.target.value);
-          }}>
-          {Object.entries(catalogueMarkets).map(([code, item]) => <option key={code} value={code}>{item.label}</option>)}
-        </select>
-      </label>
+      <ShoppingMarketSelect />
       {/* Mobile input */}
       <div className="mb-2">
         <div className="flex items-center rounded-[10px] border border-[#D9D9D9] bg-white overflow-hidden">
-          <div className="flex items-center px-2 h-9 bg-[#F7F7FA] border-r border-[#EBEBEB] shrink-0">
-            <select
-              aria-label="UAT mobile country code"
-              title="UAT: continue using your registered 10-digit test mobile number"
-              value={dialCode}
-              onChange={(event) => setDialCode(event.target.value)}
-              disabled={otpSent || sendOtpMutation.isPending}
-              className="h-8 bg-transparent text-[12px] font-medium text-black cursor-pointer focus:outline-none"
-            >
-              <option value="+91">IN +91</option>
-              <option value="+971">AE +971</option>
-              <option value="+968">OM +968</option>
-              <option value="+966">SA +966</option>
-            </select>
-          </div>
+          <PhoneCountrySelect
+            value={phoneCountry}
+            disabled={otpSent}
+            onChange={(country) => {
+              setPhoneCountry(country);
+              setMobile("");
+              setMobileError("");
+              setError("");
+            }}
+          />
           <Input
             type="tel"
             placeholder="Enter mobile number"
             value={mobile}
-            maxLength={10}
+            maxLength={phoneCountry === "IN" ? 10 : 15}
             onChange={(e) => {
               if (!/^[0-9]*$/.test(e.target.value)) return;
               setMobile(e.target.value); setMobileError(""); setError("");
@@ -211,6 +205,7 @@ export default function Login() {
           />
         </div>
         {mobileError && <p className="text-red-500 text-[11px] mt-0.5 font-medium">{mobileError}</p>}
+        {!phoneOtpSupported && <p role="status" className="mt-1 text-[11px] text-amber-700">{GCC_PHONE_OTP_UNAVAILABLE}</p>}
       </div>
 
       {/* Send OTP / OTP verify */}

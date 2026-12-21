@@ -5,7 +5,9 @@ import { isAxiosError } from "axios";
 import { saveGccSitDraft } from "@/components/GccSitCart";
 import { brandApi } from "@/lib/valuedesignApi";
 import { useAuthContext } from "@/contexts/AuthContext";
-import { catalogueMarkets, isCatalogueMarket, setCatalogueMarket, useCatalogueMarket, type GccMarket } from "@/lib/catalogueMarket";
+import { catalogueMarkets, isCatalogueMarket, isGccSitMarket, setCatalogueMarket, useCatalogueMarket } from "@/lib/catalogueMarket";
+import ShoppingMarketSelect from "@/components/ShoppingMarketSelect";
+import type { GccMarket } from "@/lib/catalogueMarket";
 import Header from "@/components/Header";
 import Footer from "@/components/Footer";
 import { Input } from "@/components/ui/input";
@@ -104,6 +106,12 @@ function SitSelection({ brand, productPath, country, clientId }: {
     && Number.isFinite(minimum) && Number.isFinite(maximum) && minimum > 0 && maximum >= minimum;
   const denominations = parseDenominations(brand.provider_denomination_list);
   const stock = Number(brand.stock_available);
+  const maxQuantity = Math.min(stock, 10);
+  const currencyPrecision = new Intl.NumberFormat("en", {
+    style: "currency",
+    currency: brand.currency_code,
+  }).resolvedOptions().maximumFractionDigits;
+  const denominationStep = Math.pow(10, -currencyPrecision);
   const available = brand.brand_code?.toUpperCase() !== "DISABLEDSTS"
     && brand.availability?.toLowerCase() === "online" && Number.isInteger(stock) && stock > 0
     && brand.provider_currency_code === brand.currency_code;
@@ -146,7 +154,7 @@ function SitSelection({ brand, productPath, country, clientId }: {
             </select>
           ) : (
             <Input required className="h-11 rounded-xl border-violet-100 bg-[#FBF9FF]" inputMode="decimal"
-              type="number" min={minimum} max={maximum} step="any" value={amount} onChange={(event) => {
+              type="number" min={minimum} max={maximum} step={denominationStep} value={amount} onChange={(event) => {
               setAmount(event.target.value);
               setSaved(false);
               selection.reset();
@@ -155,7 +163,7 @@ function SitSelection({ brand, productPath, country, clientId }: {
         </label>
         <label className="grid gap-1.5 text-sm font-medium text-[#30234F]">
           Quantity
-          <Input required className="h-11 rounded-xl border-violet-100 bg-[#FBF9FF]" type="number" min={1} max={stock} step={1} value={quantity} onChange={(event) => {
+          <Input required className="h-11 rounded-xl border-violet-100 bg-[#FBF9FF]" type="number" min={1} max={maxQuantity} step={1} value={quantity} onChange={(event) => {
             setQuantity(event.target.value);
             setSaved(false);
             selection.reset();
@@ -285,7 +293,12 @@ function MarketBrandSummary({ brand, sit = false }: { brand: MarketBrand; sit?: 
   const range = minPrice == null || maxPrice == null || !Number.isFinite(Number(minPrice)) || !Number.isFinite(Number(maxPrice))
     ? null
     : [money.format(Number(minPrice)), money.format(Number(maxPrice))].join(" – ");
-  const denominations = parseDenominations(denominationList).map((value) => money.format(Number(value)));
+  const priceType = brand.provider_price_type?.toUpperCase();
+  const isSlab = priceType === "SLAB" || priceType === "FIXED";
+  const isRange = priceType === "RANGE" || priceType === "VARIABLE";
+  const denominations = isRange ? [] : parseDenominations(denominationList)
+    .map((value) => money.format(Number(value)));
+  const displayRange = isSlab ? null : range;
   return (
     <>
       <div className="flex min-w-0 items-center gap-3">
@@ -301,7 +314,7 @@ function MarketBrandSummary({ brand, sit = false }: { brand: MarketBrand; sit?: 
       {providerCurrency && providerCurrency !== brand.currency_code && (
         <p role="status" className="text-amber-900">Provider currency differs from the SIT mapping. Purchase is unavailable.</p>
       )}
-      {denominations.length > 0 ? <p className="mt-2 break-words text-sm font-semibold text-[#36216B]">{denominations.join(", ")}</p> : range && <p className="mt-2 font-semibold tabular-nums text-[#36216B]">{range}</p>}
+      {denominations.length > 0 ? <p className="mt-2 break-words text-sm font-semibold text-[#36216B]">{denominations.join(", ")}</p> : displayRange && <p className="mt-2 font-semibold tabular-nums text-[#36216B]">{displayRange}</p>}
       {showDiagnostics && (
         <dl className="mt-4 grid grid-cols-[minmax(0,1fr)_minmax(0,1fr)] gap-x-3 gap-y-2 rounded-2xl bg-[#F8F5FF] px-3.5 py-3 text-sm text-[#675888] [&_dd]:break-words [&_dd]:font-medium [&_dd]:text-[#30234F]">
           <dt>SKU</dt><dd>{brand.brand_code}</dd>
@@ -383,17 +396,18 @@ function RegionalCatalogue({ market }: { market: GccMarket }) {
       <main className="mx-auto grid max-w-5xl gap-4 px-4 py-6">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <h1 className="text-xl font-semibold">{label} gift vouchers</h1>
-          <label className="flex items-center gap-2 text-sm">Shopping country
-            <select className="h-10 rounded-xl border bg-white px-3" value={market} onChange={event => {
-              if (isCatalogueMarket(event.target.value)) setCatalogueMarket(event.target.value);
-            }}>
-              {Object.entries(catalogueMarkets).map(([code, item]) => <option key={code} value={code}>{item.label}</option>)}
-            </select>
-          </label>
+          <ShoppingMarketSelect />
         </div>
         {!clientId ? <a href="/login?redirect=/brands">Sign in to view {label} vouchers</a>
           : markets.isPending ? <p role="status">Checking {label} catalogue access…</p>
-          : markets.data?.includes(market) ? (
+          : markets.isError ? (
+            <div role="alert" className="grid gap-2">
+              <p>Unable to load the voucher catalogue. Please try again.</p>
+              <Button variant="outline" onClick={() => markets.refetch()}>
+                Retry
+              </Button>
+            </div>
+          ) : markets.data?.includes(market) ? (
             <>
               <Button asChild variant="outline" className="justify-self-start"><a href="/cart">{label} cart</a></Button>
               <MarketBrandList key={`${market}/${clientId}`} country={market} clientId={clientId} sit />
@@ -410,36 +424,35 @@ function IndiaBrands() {
   const { user, isAuthenticated } = useAuthContext();
   const clientId = isAuthenticated ? user?.clientId : undefined;
   const [sitCountry, setSitCountry] = useState<string>();
-  const { data: allSitMarkets = [] } = useQuery({
+  const sitMarketAccess = useQuery({
     queryKey: ["sit-catalogue-markets", clientId],
     enabled: !!clientId,
     retry: false,
     queryFn: async ({ signal }) => (await brandApi.get<string[]>("/v1/catalogue/sit/markets", { signal })).data,
   });
+  const allSitMarkets = sitMarketAccess.data ?? [];
   const sitMarkets = allSitMarkets.filter(country => country !== "AE");
   const activeSitCountry = clientId && sitCountry && sitMarkets.includes(sitCountry) ? sitCountry : undefined;
-  const [savedMarket, setSavedMarket] = useState("IN");
-  const { data: markets = [] } = useQuery({
+  const market = useCatalogueMarket();
+  const { data: markets = [], isError: marketAvailabilityError, isPending: marketAvailabilityPending } = useQuery({
     queryKey: ["catalogue-markets", clientId],
     queryFn: async () => (await brandApi.get<string[]>("/v1/catalogue/markets")).data,
     retry: false,
   });
-  const otherMarkets = [...new Set([...markets, ...allSitMarkets])].filter(country => country !== "IN");
-  const market = otherMarkets.includes(savedMarket) ? savedMarket : "IN";
-  const marketSelector = otherMarkets.length > 0 && (
+  const marketSelector = (
     <label className="flex items-center gap-3 text-sm font-medium">
       Country
       <select
         className="rounded-lg border bg-white px-3 py-2"
+        aria-label="Shopping country"
         value={market}
         onChange={(event) => {
           const country = event.target.value;
           if (isCatalogueMarket(country)) setCatalogueMarket(country);
-          else setSavedMarket(country);
         }}
       >
-        {["IN", ...otherMarkets].map((country) => (
-          <option key={country} value={country}>{marketNames[country]}</option>
+        {Object.entries(catalogueMarkets).map(([country, details]) => (
+          <option key={country} value={country}>{details.label}</option>
         ))}
       </select>
     </label>
@@ -1166,7 +1179,17 @@ const handleVoucherSelect = (voucher: TopBrandVoucher) => {
               {marketSelector}
               {sitEntry}
               <h1 className="text-xl font-semibold">{marketNames[market]} gift vouchers</h1>
-              <MarketBrandList key={market} country={market} clientId={clientId} />
+              {isGccSitMarket(market) && market !== "AE" ? (
+                !clientId ? <p role="status"><a href="/login?redirect=/brands">Sign in to view {marketNames[market]} vouchers.</a></p>
+                  : sitMarketAccess.isPending ? <p role="status">Checking {marketNames[market]} catalogue availability…</p>
+                    : sitMarketAccess.isError ? <p role="alert">Couldn’t check catalogue availability. Try again later.</p>
+                      : sitMarkets.some(country => country === market)
+                        ? <MarketBrandList key={`sit-${market}-${clientId}`} country={market} clientId={clientId} sit />
+                        : <p role="status">{marketNames[market]} vouchers are currently unavailable.</p>
+              ) : marketAvailabilityPending ? <p role="status">Checking {marketNames[market]} catalogue availability…</p>
+                : marketAvailabilityError ? <p role="alert">Couldn’t check catalogue availability. Try again later.</p>
+                  : markets.includes(market) ? <MarketBrandList key={market} country={market} clientId={clientId} />
+                    : <p role="status">{marketNames[market]} vouchers are currently unavailable.</p>}
             </>
           )}
         </main>

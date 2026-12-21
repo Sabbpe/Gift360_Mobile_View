@@ -4,6 +4,12 @@ import { AlertCircle } from "lucide-react";
 import { Input } from "@/components/ui/input";
 import { Checkbox } from "@/components/ui/checkbox";
 import DiwaliAuthShell from "@/components/DiwaliAuthShell";
+import ShoppingMarketSelect from "@/components/ShoppingMarketSelect";
+import PhoneCountrySelect, {
+  GCC_PHONE_OTP_UNAVAILABLE,
+  isPhoneOtpSupported,
+  type PhoneCountryCode,
+} from "@/components/PhoneCountrySelect";
 import { useToast } from "@/hooks/use-toast";
 import { useRegisterSendOtp } from "@/hooks/useRegisterSendOtp";
 import { useRegisterVerifyOtp } from "@/hooks/useRegisterVerifyOtp";
@@ -23,6 +29,7 @@ export default function Register() {
   const [fullName, setFullName] = useState("");
   const [email, setEmail] = useState("");
   const [mobile, setMobile] = useState(() => consumePrefillMobile());
+  const [phoneCountry, setPhoneCountry] = useState<PhoneCountryCode>("IN");
   const fromSuperCoin = (peekPostLoginRedirect() ?? "").startsWith("/supercoin");
   const [error, setError] = useState("");
   const [nameError, setNameError] = useState("");
@@ -73,6 +80,7 @@ export default function Register() {
 
   const validateEmail = (e: string) => /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(e);
   const validateMobile = (m: string) => /^[0-9]{10}$/.test(m);
+  const phoneOtpSupported = isPhoneOtpSupported(phoneCountry);
   const validateOtp = (o: string[]) => o.every(d => d.length === 1);
 
   const validateForm = () => {
@@ -81,7 +89,8 @@ export default function Register() {
     if (!fullName.trim()) { setNameError("Full name is required"); valid = false; }
     if (!email.trim()) { setEmailError("Email is required"); valid = false; }
     else if (!validateEmail(email)) { setEmailError("Please enter a valid email"); valid = false; }
-    if (!mobile.trim()) { setMobileError("Mobile number is required"); valid = false; }
+    if (!phoneOtpSupported) { setError(GCC_PHONE_OTP_UNAVAILABLE); valid = false; }
+    else if (!mobile.trim()) { setMobileError("Mobile number is required"); valid = false; }
     else if (!validateMobile(mobile)) { setMobileError("Please enter a valid 10-digit mobile number"); valid = false; }
     return valid;
   };
@@ -116,6 +125,7 @@ export default function Register() {
   const handleSendOtp = async (e: React.MouseEvent) => {
     e.preventDefault();
     setError(""); setOtpMsg(""); setOtpSent(false); setOtp(["", "", "", ""]);
+    if (!phoneOtpSupported) { setError(GCC_PHONE_OTP_UNAVAILABLE); return; }
     if (!validateForm()) return;
     if (captchaMissing) { setError("Please wait for the security check to finish, then try again."); return; }
 
@@ -161,6 +171,7 @@ export default function Register() {
   const handleVerifyOtp = (e: React.MouseEvent) => {
     e.preventDefault();
     setError("");
+    if (!phoneOtpSupported) { setError(GCC_PHONE_OTP_UNAVAILABLE); return; }
     const otpStr = otp.join("");
     if (!validateForm()) return;
     if (!validateOtp(otp)) { setError("Please enter a valid 4-digit OTP"); return; }
@@ -247,21 +258,26 @@ export default function Register() {
         )}
       </div>
 
+      <ShoppingMarketSelect />
+
       {/* Mobile input */}
       <div className="mb-2">
         <div className="flex items-center rounded-[10px] border border-[#D9D9D9] bg-white overflow-hidden">
-          <div className="flex items-center gap-1 px-2.5 h-9 bg-[#F7F7FA] border-r border-[#EBEBEB] shrink-0">
-            <span className="text-[13px] leading-none">🇮🇳</span>
-            <span className="text-[12px] font-medium text-black">+91</span>
-            <svg className="w-2.5 h-2.5 text-[#A1A1A1]" viewBox="0 0 12 12" fill="none">
-              <path d="M3 5L6 8L9 5" stroke="currentColor" strokeWidth="1.2" strokeLinecap="round" strokeLinejoin="round"/>
-            </svg>
-          </div>
+          <PhoneCountrySelect
+            value={phoneCountry}
+            disabled={otpSent}
+            onChange={(country) => {
+              setPhoneCountry(country);
+              setMobile("");
+              setMobileError("");
+              setError("");
+            }}
+          />
           <Input
             type="tel"
             placeholder="Enter mobile number"
             value={mobile}
-            maxLength={10}
+            maxLength={phoneCountry === "IN" ? 10 : 15}
             onChange={(e) => {
               if (!/^[0-9]*$/.test(e.target.value)) return;
               setMobile(e.target.value); setMobileError(""); setError("");
@@ -271,6 +287,7 @@ export default function Register() {
           />
         </div>
         {mobileError && <p className="text-red-500 text-[11px] mt-0.5 font-medium">{mobileError}</p>}
+        {!phoneOtpSupported && <p role="status" className="mt-1 text-[11px] text-amber-700">{GCC_PHONE_OTP_UNAVAILABLE}</p>}
       </div>
 
       {/* C1 + age gate (DPDP spec sections 2 and 6) — never pre-ticked */}
@@ -313,7 +330,7 @@ export default function Register() {
         <button
           type="button"
           onClick={handleSendOtp}
-          disabled={!validateMobile(mobile) || !validateEmail(email) || !fullName.trim() || captchaMissing || registerSendOtpMutation.isPending || !c1Accepted || !ageAccepted || consentSaving}
+          disabled={(!phoneOtpSupported || !validateMobile(mobile) || !validateEmail(email) || !fullName.trim() || captchaMissing || registerSendOtpMutation.isPending) || (!validateMobile(mobile) || !validateEmail(email) || !fullName.trim() || captchaMissing || registerSendOtpMutation.isPending || !c1Accepted || !ageAccepted || consentSaving)}
           className="w-full h-9 rounded-[10px] font-semibold text-[12px] text-white flex items-center justify-center gap-2 active:scale-[0.98] transition-all disabled:opacity-50"
           style={{
             background: "linear-gradient(180deg, #6E1F86 0%, #3A1458 100%)",

@@ -46,11 +46,12 @@ export function saveGccSitDraft(clientId: string, draft: Draft) {
 type ValidationResult = {
   currency: string;
   faceValueTotal: string;
-  payableQuote?: { id?: string; amount: string; currency: "INR" } | null;
+  payableQuote?: { id?: string; amount: string; currency: string } | null;
 };
 
-function GccPayment({ item, quoteId, amount }: { item: Draft; quoteId: string; amount: string }) {
-  const [method, setMethod] = useState("UPI");
+function GccPayment({ item, quoteId, amount, currency }: { item: Draft; quoteId: string; amount: string; currency: string }) {
+  const isInrPayment = currency.toUpperCase() === "INR";
+  const [method, setMethod] = useState(isInrPayment ? "UPI" : "CC");
   const [upiOrder, setUpiOrder] = useState<string>();
   const availability = useQuery({
     queryKey: ["gcc-payment-availability"],
@@ -59,6 +60,9 @@ function GccPayment({ item, quoteId, amount }: { item: Draft; quoteId: string; a
   });
   const payment = useMutation({
     mutationFn: async (selected: string) => {
+      if (!isInrPayment && selected !== "CC" && selected !== "DC") {
+        throw new Error("Select a supported card payment method.");
+      }
       const { data } = await brandApi.post<{ orderNumber: string }>("/v1/gcc/checkout/prepare",
         { quoteId, market: item.country, brandId: item.brandId });
       if (selected === "UPI") {
@@ -73,19 +77,20 @@ function GccPayment({ item, quoteId, amount }: { item: Draft; quoteId: string; a
   });
 
   if (availability.isPending) return null;
+  if (availability.isError) return <div role="alert">Payment availability could not be checked. <Button onClick={() => availability.refetch()}>Retry</Button></div>;
   if (!availability.data?.enabled) return <p>Payment is unavailable for this market.</p>;
-  if (upiOrder) return <PayUsingSheet open orderNumber={upiOrder} cashAmount={Number(amount)}
-    methods={[]} amountLabel={`INR ${amount}`} onClose={() => setUpiOrder(undefined)}
+  if (isInrPayment && upiOrder) return <PayUsingSheet open orderNumber={upiOrder} cashAmount={Number(amount)}
+    methods={[]} amountLabel={`${currency} ${amount}`} onClose={() => setUpiOrder(undefined)}
     onLeavePending={() => window.location.assign("/orders")} onPaid={() => window.location.assign("/orders")}
     onCardMethod={code => { setUpiOrder(undefined); payment.mutate(code); }} />;
   return (
     <div className="grid gap-2">
       <label className="grid gap-1">Payment method
         <select value={method} onChange={(event) => setMethod(event.target.value)} disabled={payment.isPending}>
-          <option value="UPI">UPI</option>
+          {isInrPayment && <option value="UPI">UPI</option>}
           <option value="CC">Credit card</option>
           <option value="DC">Debit card</option>
-          <option value="NB">Net banking</option>
+          {isInrPayment && <option value="NB">Net banking</option>}
         </select>
       </label>
       <Button disabled={payment.isPending} onClick={() => payment.mutate(method)}>Continue to payment</Button>
@@ -131,7 +136,7 @@ function SitReview({ item, clientId }: { item: Draft; clientId: string }) {
               : "Quote unavailable"}</dd>
           </dl>
           {validation.data.payableQuote?.id
-            ? <GccPayment item={item} quoteId={validation.data.payableQuote.id} amount={validation.data.payableQuote.amount} />
+            ? <GccPayment key={validation.data.payableQuote.id} item={item} quoteId={validation.data.payableQuote.id} amount={validation.data.payableQuote.amount} currency={validation.data.payableQuote.currency} />
             : <p>Payment is unavailable for this market.</p>}
         </div>
       )}

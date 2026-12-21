@@ -13,6 +13,10 @@ export type GccMarket = Exclude<CatalogueMarket, "IN">;
 export function isCatalogueMarket(value: unknown): value is CatalogueMarket {
   return typeof value === "string" && Object.prototype.hasOwnProperty.call(catalogueMarkets, value);
 }
+
+export function isGccSitMarket(market: string): market is GccMarket {
+  return market === "AE" || market === "OM" || market === "SA";
+}
 const key = "gift360.catalogue.market";
 const changed = "gift360:catalogue-market";
 
