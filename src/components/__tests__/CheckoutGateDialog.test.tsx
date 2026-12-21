@@ -17,6 +17,11 @@ vi.mock("@/utils/geolocation", () => ({
   getDevicePosition: () => getDevicePosition(),
   reverseGeocode: vi.fn().mockResolvedValue({ city: "Bengaluru", state: "Karnataka", country: "India", displayName: "", postcode: "560001" }),
 }));
+// DPDP C7: record the consent without hitting the network in tests.
+vi.mock("@/lib/consent", () => ({
+  CONSENT_TEXTS: { C7: "C7 location consent text" },
+  recordConsent: vi.fn().mockResolvedValue(undefined),
+}));
 
 import CheckoutGateDialog, { confirmStatusMessage, invalidEmailMessage } from "@/components/CheckoutGateDialog";
 import { CHECKOUT_GATE_EVENT, type CheckoutGateRequest } from "@/lib/checkoutGate";
@@ -64,16 +69,16 @@ describe("CheckoutGateDialog", () => {
     expect(screen.queryByRole("button", { name: "Skip for now" })).toBeNull();
   });
 
-  it("typed PIN fallback needs consent and a valid PIN", async () => {
+  it("typed PIN fallback works without the share-location checkbox", async () => {
     render(<CheckoutGateDialog />);
     const { resolve } = open({ needLocation: true, requirements: { email: { mode: "OFF", verified: false, required: false, prompt: false }, location } });
-    fireEvent.click(await screen.findByRole("button", { name: "Enter PIN code instead" }));
+    fireEvent.click(await screen.findByRole("button", { name: "Use PIN code instead" }));
     fireEvent.change(screen.getByLabelText("PIN code"), { target: { value: "560001" } });
+    // The PIN path is the decline alternative: it never needs the GPS consent ticked.
     const go = screen.getByRole("button", { name: "Continue with this PIN code" });
-    expect(go).toBeDisabled();
-    fireEvent.click(screen.getByRole("checkbox"));
+    expect(go).toBeEnabled();
     fireEvent.click(go);
-    expect(resolve).toHaveBeenCalledWith(expect.objectContaining({ source: "PIN", pincode: "560001", consent: true }));
+    expect(resolve).toHaveBeenCalledWith(expect.objectContaining({ source: "PIN", pincode: "560001" }));
   });
 
   it("GPS path shows city and PIN to confirm", async () => {
@@ -81,7 +86,7 @@ describe("CheckoutGateDialog", () => {
     getDevicePosition.mockResolvedValue({ ok: true, position: { lat: 12.97, lng: 77.59, accuracy: 20, timestamp: Date.now() } });
     const { resolve } = open({ needLocation: true, requirements: { email: { mode: "OFF", verified: false, required: false, prompt: false }, location } });
     fireEvent.click(await screen.findByRole("checkbox"));
-    fireEvent.click(screen.getByRole("button", { name: "Use my location" }));
+    fireEvent.click(screen.getByRole("button", { name: "Share location" }));
     await screen.findByText(/Bengaluru, Karnataka · PIN 560001/);
     fireEvent.click(screen.getByRole("button", { name: "Yes, continue to pay" }));
     expect(resolve).toHaveBeenCalledWith(expect.objectContaining({ source: "GPS", latitude: 12.97, pincode: "560001" }));
@@ -92,7 +97,7 @@ describe("CheckoutGateDialog", () => {
     getDevicePosition.mockResolvedValue({ ok: false, error: "DENIED" });
     open({ needLocation: true, requirements: { email: { mode: "OFF", verified: false, required: false, prompt: false }, location } });
     fireEvent.click(await screen.findByRole("checkbox"));
-    fireEvent.click(screen.getByRole("button", { name: "Use my location" }));
+    fireEvent.click(screen.getByRole("button", { name: "Share location" }));
     await screen.findByText(/permission is off/);
     expect(screen.getByLabelText("PIN code")).toBeInTheDocument();
   });

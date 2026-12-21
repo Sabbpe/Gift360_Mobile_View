@@ -30,6 +30,7 @@ import {
   type CheckoutGateRequest,
 } from "@/lib/checkoutGate";
 import { getDevicePosition, reverseGeocode } from "@/utils/geolocation";
+import { CONSENT_TEXTS, recordConsent } from "@/lib/consent";
 
 type Step = "email" | "location";
 
@@ -143,6 +144,16 @@ export default function CheckoutGateDialog() {
     (loc: CheckoutLocation | undefined) => {
       if (!req || settled.current) return;
       settled.current = true;
+      // DPDP C7 (spec section 4): one row for this location step — GRANTED when
+      // the GPS is shared, WITHDRAWN when the PIN fallback is used instead.
+      if (loc) {
+        recordConsent(
+          "C7",
+          loc.source === "GPS" ? "GRANTED" : "WITHDRAWN",
+          "checkout",
+          req.orderNumber
+        ).catch((err) => console.warn("C7 consent record failed", err));
+      }
       req.resolve(loc);
       setReq(null);
     },
@@ -319,7 +330,7 @@ export default function CheckoutGateDialog() {
 
             <label className="flex items-start gap-2 text-sm text-gray-700">
               <Checkbox checked={consent} onCheckedChange={(v) => setConsent(v === true)} className="mt-0.5" />
-              <span>I agree to share my location for this payment.</span>
+              <span>{CONSENT_TEXTS.C7}</span>
             </label>
 
             {locMode === "confirm" && gps && (
@@ -346,7 +357,7 @@ export default function CheckoutGateDialog() {
             <DialogFooter className="flex-col gap-2 sm:flex-col">
               {locMode === "choose" && (
                 <Button onClick={useMyLocation} disabled={busy || !consent}>
-                  {busy ? "Finding you…" : "Use my location"}
+                  {busy ? "Finding you…" : "Share location"}
                 </Button>
               )}
               {locMode === "confirm" && gps && (
@@ -355,13 +366,13 @@ export default function CheckoutGateDialog() {
                 </Button>
               )}
               {locMode === "pin" && (
-                <Button onClick={confirmPin} disabled={!consent || pin.length !== 6}>
+                <Button onClick={confirmPin} disabled={pin.length !== 6}>
                   Continue with this PIN code
                 </Button>
               )}
               {location.pinFallback && locMode === "choose" && (
                 <Button variant="ghost" onClick={() => { setLocMode("pin"); setLocMsg(null); }} disabled={busy}>
-                  Enter PIN code instead
+                  Use PIN code instead
                 </Button>
               )}
             </DialogFooter>

@@ -67,6 +67,10 @@ import { getImageUrl, FALLBACK_IMAGE } from "@/utils/imageUrl";
 import superCoinIcon from "@/assets/SuperCOin-removebg-preview.png";
 import { isSuperCoinExcluded } from "@/lib/supercoin-excluded-brands";
 import { isOrderTamperingSignal } from "@/lib/orderSecurity";
+import { ConsentConfirmDialog } from "@/components/ConsentControls";
+import { requireC1Consent } from "@/components/ConsentNoticeStep";
+import { CONSENT_TEXTS, hasLocalGrant, recordConsent, recordConsentQuietly } from "@/lib/consent";
+import { useConsentState } from "@/hooks/useConsentState";
 // import {
 //   getRewardStatus,
 //   type QuizRewardStatus,
@@ -260,6 +264,7 @@ export default function Cart() {
 function IndiaCart() {
   const { user, isAuthenticated } = useAuthContext();
   const guestCartCount = !isAuthenticated ? getGuestCartCount() : 0;
+  const { hasConsent, isLoading: consentsLoading } = useConsentState();
 
   // Platform fee percent/max, fetched from the DB-configurable backend
   // endpoint so an admin can change these values without any redeploy.
@@ -424,6 +429,41 @@ useEffect(() => {
   // Pay flow: Buy Now opens the pay-mode sheet; Pay asks about SuperCoins first.
   const [payOpen, setPayOpen] = useState(false);
   const [scPromptOpen, setScPromptOpen] = useState(false);
+
+  // DPDP C3 (spec section 2): every pay entry asks for the unticked checkout
+  // acknowledgement first; the order-bound record is written after the order
+  // exists (recordC3ForOrder), which is what initiate-payment checks.
+  const [c3Acknowledged, setC3Acknowledged] = useState(false);
+  const [c3DialogOpen, setC3DialogOpen] = useState(false);
+  const c3PendingRef = useRef<(() => void) | null>(null);
+  const c3RecordedOrdersRef = useRef<Set<string>>(new Set());
+
+  const requireC3 = (action: () => void) => {
+    // Existing users without C1 can view but not buy until they accept
+    // (spec section 6) — re-open the notice step instead of paying.
+    if (!consentsLoading && !requireC1Consent(hasConsent("C1") || hasLocalGrant("C1"))) {
+      return;
+    }
+    if (c3Acknowledged) {
+      action();
+      return;
+    }
+    c3PendingRef.current = action;
+    setC3DialogOpen(true);
+  };
+
+  const handleC3DialogConfirm = () => {
+    setC3Acknowledged(true);
+    const action = c3PendingRef.current;
+    c3PendingRef.current = null;
+    action?.();
+  };
+
+  const recordC3ForOrder = async (orderNum: string) => {
+    if (!orderNum || c3RecordedOrdersRef.current.has(orderNum)) return;
+    await recordConsent("C3", "GRANTED", "checkout", orderNum);
+    c3RecordedOrdersRef.current.add(orderNum);
+  };
   const [payAfterSC, setPayAfterSC] = useState(false);
   // Post-OTP "redeemed · continue payment in 3…2…1" countdown modal.
   const [scRedeemedOpen, setScRedeemedOpen] = useState(false);
@@ -1648,6 +1688,7 @@ const scBalance = useStoredSuperCoinBalance(user?.clientId, user?.mobile);
     try {
       setPaymentSheetOpen(true);
       const orderContext = await ensureOrder();
+      await recordC3ForOrder(orderContext.orderNumber);
       const result = await burnSuperCoinOrder({
         orderNumber: orderContext.orderNumber,
         displayName: cartItems[0]?.brandName || "Gift360 Voucher",
@@ -1725,6 +1766,7 @@ const scBalance = useStoredSuperCoinBalance(user?.clientId, user?.mobile);
       setPaymentSheetOpen(true);
       const paymentBreakdown = buildPaymentBreakdown(useWalletBalance);
       const orderContext = await ensureOrder();
+      await recordC3ForOrder(orderContext.orderNumber);
       if (preference && (orderContext.orderNumber !== superCoinOrderNumber ||
           !superCoinHoldContextRef.current || paymentBreakdown.superCoinDeduction <= 0)) {
         throw new Error("SuperCoin redemption changed. Please review your order again.");
@@ -1766,7 +1808,7 @@ const scBalance = useStoredSuperCoinBalance(user?.clientId, user?.mobile);
 
   const mixedPayment = displaySCDeduction > 0 && displayCash > 0 && !cartCoinsOnly;
   const buyLabel = mixedPayment ? "Pay via SC + Cash" : cartCoinsReady ? "Pay with SuperCoins" : "Buy Now";
-  const onBuyNow = () => {
+  const onBuyNow = () => requireC3(() => {
     if (tamperedOrderNumber !== null) return;
     if (!isAuthenticated) {
       void handlePayNow("easebuzz");
@@ -1782,9 +1824,9 @@ const scBalance = useStoredSuperCoinBalance(user?.clientId, user?.mobile);
       return;
     }
     setPayOpen(true);
-  };
+  });
 
-  const onPayUsingPressed = () => {
+  const onPayUsingPressed = () => requireC3(() => {
     if (tamperedOrderNumber !== null) return;
     setPreferredPayment(undefined);
     payViaRef.current = "choose";
@@ -1796,7 +1838,7 @@ const scBalance = useStoredSuperCoinBalance(user?.clientId, user?.mobile);
     }
     setPayOpen(false);
     void handlePayNow("choose");
-  };
+  });
 
   // After the Flipkart OTP succeeds, show the redeemed countdown; it calls
   // handlePayNow when the 3-2-1 timer hits zero.
@@ -2884,6 +2926,17 @@ const scBalance = useStoredSuperCoinBalance(user?.clientId, user?.mobile);
         </div>
       )}
 
+      {/* DPDP C3 checkout acknowledgement (spec section 2) */}
+      <ConsentConfirmDialog
+        open={c3DialogOpen}
+        code="C3"
+        screen="checkout"
+        record={false}
+        title="Before you pay"
+        onOpenChange={setC3DialogOpen}
+        onConfirm={handleC3DialogConfirm}
+      />
+
       {/* Apply SuperCoins? */}
       <AlertDialog open={scPromptOpen} onOpenChange={setScPromptOpen}>
         <AlertDialogContent>
@@ -2896,6 +2949,7 @@ const scBalance = useStoredSuperCoinBalance(user?.clientId, user?.mobile);
                 ? "We'll confirm with a quick Flipkart OTP and buy your voucher with SuperCoins. No cash is charged."
                 : `Save ₹${scPreviewDeduction.toFixed(2)} now. We'll confirm with a quick Flipkart OTP, then automatically start payment of ₹${displayTotal.toFixed(2)} via ${preferredPayment ? preferenceLabel(preferredPayment, paymentMethods) : "your chosen method"}.`}
             </AlertDialogDescription>
+            <p className="pt-1 text-sm text-foreground">{CONSENT_TEXTS.C4}</p>
           </AlertDialogHeader>
           <AlertDialogFooter>
             <AlertDialogCancel
@@ -2910,6 +2964,7 @@ const scBalance = useStoredSuperCoinBalance(user?.clientId, user?.mobile);
             </AlertDialogCancel>
             <AlertDialogAction
               onClick={() => {
+                recordConsentQuietly("C4", "GRANTED", "checkout");
                 setScPromptOpen(false);
                 setPayOpen(false);
                 setPayAfterSC(true);
