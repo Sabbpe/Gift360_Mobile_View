@@ -2,7 +2,7 @@ import { useAuthContext } from "@/contexts/AuthContext";
 import { useFetchWallet } from "@/hooks/useFetchWallet";
 import { useSuperCoinAccount } from "@/hooks/useSuperCoin";
 import { extractSuperCoinBalance } from "@/api/supercoinApi";
-import { ArrowLeft, LogOut, Check, Pencil, Mail, X, Store, Tag, Zap, Coins, UserRound, ArrowRight, ChevronRight, Package, Gift, HelpCircle } from "lucide-react";
+import { ArrowLeft, LogOut, Check, Pencil, Mail, X, Store, Tag, Zap, Coins, UserRound, ArrowRight, ChevronRight, Package, Gift, HelpCircle, ShieldCheck } from "lucide-react";
 import type { LucideIcon } from "lucide-react";
 import { useLocation } from "wouter";
 import { useToast } from "@/hooks/use-toast";
@@ -599,6 +599,7 @@ export default function ProfilePage() {
           <AccountMenuRow icon={Gift} label="My Vouchers" description="Open your purchased and redeemed vouchers" onClick={() => setLocation("/orders?tab=vouchers")} />
           <AccountMenuRow icon={Store} label="Partner with us" description="Sell gift vouchers at your own margins" onClick={() => setLocation("/reseller")} />
           <AccountMenuRow icon={Mail} label="Contact Us" description="Get help with vouchers or payments" onClick={() => setShowContactModal(true)} />
+          <AccountMenuRow icon={ShieldCheck} label="Privacy" description="Manage consents, delete account and data requests" onClick={() => setLocation("/settings/privacy")} />
         </section>
 
         <section id="profile-details" className="rounded-2xl border border-[#E8E3F2] bg-white p-4">

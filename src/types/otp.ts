@@ -19,6 +19,8 @@ export interface RegisterVerifyOtpRequest {
   email: string;
   mobileNumber: string;
   otp: string;
+  /** Anonymous device id the C1 sign-up consent was recorded against (DPDP spec section 4). */
+  anonId?: string;
 }
 
 /** Response: register verify OTP */

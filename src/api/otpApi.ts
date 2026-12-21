@@ -1,4 +1,5 @@
 import axios from "axios";
+import { getDeviceId } from "@/lib/deviceId";
 import type {
   RegisterSendOtpRequest,
   RegisterSendOtpResponse,
@@ -31,7 +32,10 @@ export const registerVerifyOtp = async (
       email: params.email,
       mobileNumber: params.mobileNumber,
       otp: params.otp,
-    }
+      // DPDP: the device the C1 consent was recorded against (spec section 4).
+      anonId: params.anonId ?? getDeviceId(),
+    },
+    { headers: { "X-Anon-Id": params.anonId ?? getDeviceId() } }
   );
   return data;
 };

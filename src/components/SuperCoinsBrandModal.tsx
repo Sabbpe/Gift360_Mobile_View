@@ -20,6 +20,7 @@ import scScrollableNewImg from "@/assets/ScScrollableNew.png";
 import type { OrderRequest } from "@/types/cart";
 import { brandApi } from "@/lib/valuedesignApi";
 import { fullCoinsRequired, percentFromMultiplier } from "@/lib/fullCoinPay";
+import { CONSENT_TEXTS, recordConsent } from "@/lib/consent";
 
 type Props = {
   open: boolean;
@@ -363,6 +364,10 @@ export default function SuperCoinsBrandModal({ open, brandId, onClose }: Props) 
 
       const orderResponse = await createOrderMutation.mutateAsync(orderRequest);
       setOrderNumber(orderResponse.orderNumber);
+      // DPDP C4: the Reward Partner consent belongs to this order (spec section 4).
+      recordConsent("C4", "GRANTED", "checkout", orderResponse.orderNumber).catch((err) =>
+        console.warn("C4 consent record failed", err)
+      );
       setSuperCoinOTPModalOpen(true);
     } catch (err: any) {
       console.error("Failed to create order for SuperCoin burn", err);
@@ -1058,6 +1063,10 @@ export default function SuperCoinsBrandModal({ open, brandId, onClose }: Props) 
                         </p>
                       </div>
                     )}
+
+                    <p className="mb-2 text-[10px] leading-[1.45] text-[#667085]">
+                      {CONSENT_TEXTS.C4}
+                    </p>
 
                     <button
                       onClick={() => void openSuperCoinFlow()}

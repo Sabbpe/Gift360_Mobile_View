@@ -864,6 +864,7 @@ export function ScratchCard({
         brandName={brandName}
         voucherAmount={amount}
         orderItemId={orderItemId}
+        orderNumber={orderNumber}
         allowGift={!regionalCurrency}
       />
     </>
