@@ -46,10 +46,6 @@ import { brandApi } from "@/lib/valuedesignApi";
 import { getImageUrl, FALLBACK_IMAGE } from "@/utils/imageUrl";
 import superCoinIcon from "@/assets/SuperCOin-removebg-preview.png";
 import { isSuperCoinExcluded } from "@/lib/supercoin-excluded-brands";
-import { ConsentCheckbox } from "@/components/ConsentControls";
-import { requireC1Consent } from "@/components/ConsentNoticeStep";
-import { hasLocalGrant, recordConsent } from "@/lib/consent";
-import { useConsentState } from "@/hooks/useConsentState";
 
 const FALLBACK = FALLBACK_IMAGE;
 const SUPERCOIN_HOLD_MAP_KEY = "superCoinHoldByOrder";
@@ -167,29 +163,9 @@ function parseOrderMeta(meta: any): any {
 export default function OrderCheckout() {
   const [, params] = useRoute("/my-orders/:orderNumber/checkout");
   const orderNumber = params?.orderNumber || "";
-
-  // DPDP C3 (spec section 2): unticked checkout acknowledgement; the pay
-  // button stays disabled until it is ticked, and the record carries the
-  // order number the server checks on initiate-payment.
-  const [c3Acknowledged, setC3Acknowledged] = useState(false);
   const { user, isAuthenticated } = useAuthContext();
   const { toast } = useToast();
   const [, setLocation] = useLocation();
-  const { hasConsent, isLoading: consentsLoading } = useConsentState();
-
-  const handleC3Toggle = async (checked: boolean) => {
-    try {
-      await recordConsent("C3", checked ? "GRANTED" : "WITHDRAWN", "checkout", orderNumber);
-      setC3Acknowledged(checked);
-    } catch {
-      toast({
-        title: "Could not save your consent",
-        description: "Please check your connection and try again.",
-        variant: "destructive",
-        duration: 4000,
-      });
-    }
-  };
 
   const [isRetryingPayment, setIsRetryingPayment] = useState(false);
   const { data: walletData } = useFetchWallet(user?.clientId);
@@ -765,19 +741,6 @@ export default function OrderCheckout() {
     choice: 'EASEBUZZ' | 'CHOOSE' = 'EASEBUZZ',
     methodCode?: string
   ) => {
-    // Existing users without C1 can view but not buy until they accept
-    // (spec section 6) — re-open the notice step instead of paying.
-    if (!consentsLoading && !requireC1Consent(hasConsent("C1") || hasLocalGrant("C1"))) {
-      return;
-    }
-    if (!c3Acknowledged) {
-      toast({
-        title: "Checkout acknowledgement needed",
-        description: "Please tick the confirmation above to continue.",
-        variant: "destructive",
-      });
-      return;
-    }
     if (!isAuthenticated) {
       toast({ title: "Login required", description: "Please login to place an order", variant: "destructive" });
       setLocation("/login");
@@ -1242,20 +1205,12 @@ export default function OrderCheckout() {
                         </div>
                       </div>
 
-                    <ConsentCheckbox
-                      code="C3"
-                      checked={c3Acknowledged}
-                      onCheckedChange={(v) => void handleC3Toggle(v)}
-                      disabled={!orderNumber}
-                      className="mb-1"
-                    />
-
                     <PayUsingField
                       label={activePaymentMethod?.label ?? "UPI"}
                       subtext={payMethodSubtext(activePaymentMethod?.code)}
                       amountLabel={`Pay ₹${uiTotalToPay.toFixed(2)}`}
                       onClick={() => void handlePayNow("CHOOSE")}
-                      disabled={isProcessing || orderLoading || cartItems.length === 0 || !c3Acknowledged}
+                      disabled={isProcessing || orderLoading || cartItems.length === 0}
                       loading={isProcessing}
                     />
                   </CardContent>

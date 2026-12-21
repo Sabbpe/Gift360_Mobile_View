@@ -16,11 +16,6 @@ import { useAuthContext } from "@/contexts/AuthContext";
 import type { DeliveryChannel } from "@/types/order";
 import GiftingRewardBanner from "@/components/GiftingRewardBanner";
 import { useGiftRewardConfig, isGiftRewardEligible } from "@/hooks/useGiftRewardConfig";
-import { ConsentCheckbox } from "@/components/ConsentControls";
-import { requireC1Consent } from "@/components/ConsentNoticeStep";
-import { hasLocalGrant, recordConsent } from "@/lib/consent";
-import { useConsentState } from "@/hooks/useConsentState";
-import { useToast } from "@/hooks/use-toast";
 
 type GateStep = "choice" | "gift_form";
 
@@ -41,18 +36,14 @@ interface ScratchGateProps {
   brandName:        string;
   voucherAmount:    string;
   orderItemId:      string;
-  /** Order the gift belongs to — the C2 consent record carries it (DPDP spec section 4). */
-  orderNumber?:     string;
   allowGift?: boolean;
 }
 
 export function ScratchGate({
   open, onClose, onConfirmScratch, onConfirmGift,
-  isScratchLoading, isGiftLoading, brandName, voucherAmount, orderItemId, orderNumber, allowGift = true,
+  isScratchLoading, isGiftLoading, brandName, voucherAmount, orderItemId, allowGift = true,
 }: ScratchGateProps) {
   const { user } = useAuthContext();
-  const { toast } = useToast();
-  const { hasConsent, isLoading: consentsLoading } = useConsentState();
   // The gift's "From" name defaults to the logged-in username (honours the
   // Profile page's editable displayName override) — user can still edit it.
   const defaultSenderName = () =>
@@ -72,23 +63,6 @@ export function ScratchGate({
   const [mediaError,       setMediaError]       = useState("");
   const fileInputRef = useRef<HTMLInputElement>(null);
 
-  // DPDP C2 (spec section 2): unticked recipient-consent checkbox; sending the
-  // gift stays disabled until it is ticked, and the record carries the order.
-  const [c2Accepted, setC2Accepted] = useState(false);
-  const handleC2Toggle = async (checked: boolean) => {
-    try {
-      await recordConsent("C2", checked ? "GRANTED" : "WITHDRAWN", "gift", orderNumber);
-      setC2Accepted(checked);
-    } catch {
-      toast({
-        title: "Could not save your consent",
-        description: "Please check your connection and try again.",
-        variant: "destructive",
-        duration: 4000,
-      });
-    }
-  };
-
   const isLoading = isScratchLoading || isGiftLoading || isUploadingMedia;
   // Switched by the server (database flag 'gift.reward'). Only vouchers that qualify get the offer.
   const giftRewardConfig = useGiftRewardConfig();
@@ -102,7 +76,6 @@ export function ScratchGate({
     setSenderName(defaultSenderName()); setPersonalMessage("");
     setEmailError(""); setMobileError("");
     setMediaFile(null); setMediaPreview(null); setMediaType(null); setMediaError("");
-    setC2Accepted(false);
     onClose();
   };
 
@@ -222,8 +195,6 @@ export function ScratchGate({
               fileInputRef={fileInputRef} onFileSelect={handleFileSelect} onClearMedia={clearMedia}
               onConfirm={handleGiftConfirm} onBack={() => { setStep("choice"); setEmailError(""); setMobileError(""); }}
               isGiftLoading={isGiftLoading} isLoading={isLoading} rewardCoins={rewardCoins}
-              c2Accepted={c2Accepted} onC2Change={handleC2Toggle}
-              canGift={() => consentsLoading || requireC1Consent(hasConsent("C1") || hasLocalGrant("C1"))}
             />
           )}
         </div>
@@ -313,7 +284,6 @@ function GiftFormStep({
   emailError, mobileError, mediaPreview, mediaType, mediaError, isUploadingMedia,
   fileInputRef, onFileSelect, onClearMedia,
   onConfirm, onBack, isGiftLoading, isLoading, rewardCoins,
-  c2Accepted, onC2Change, canGift,
 }: any) {
   return (
     <div className="space-y-4">
@@ -380,14 +350,6 @@ function GiftFormStep({
         </div>
       </div>
 
-      {/* DPDP C2 recipient consent (spec section 2) */}
-      <ConsentCheckbox
-        code="C2"
-        checked={c2Accepted}
-        onCheckedChange={onC2Change}
-        disabled={isLoading}
-      />
-
       {/* Personal message */}
       <div className="space-y-1.5">
         <Label htmlFor="personal-message" className="text-sm font-medium text-black">
@@ -410,16 +372,7 @@ function GiftFormStep({
       {/* Actions */}
       <div className="flex gap-3 pt-1">
         <Button variant="outline" onClick={onBack} disabled={isLoading} className="flex-1 border-slate-200 text-black hover:text-black/70 hover:bg-slate-50">Back</Button>
-        <Button
-          onClick={() => {
-            // Existing users without C1 can view but not gift until they accept
-            // (spec section 6).
-            if (canGift && !canGift()) return;
-            void onConfirm();
-          }}
-          disabled={isLoading || !c2Accepted}
-          className="flex-1 bg-gold-gradient text-amber-950 font-bold shadow-lg shadow-amber-500/20 hover:brightness-110 border-0"
-        >
+        <Button onClick={onConfirm} disabled={isLoading} className="flex-1 bg-gold-gradient text-amber-950 font-bold shadow-lg shadow-amber-500/20 hover:brightness-110 border-0">
           {isGiftLoading || isUploadingMedia
             ? <><Loader2 className="mr-2 h-4 w-4 animate-spin" />{isUploadingMedia ? "Uploading…" : "Sending…"}</>
             : <><Gift className="mr-2 h-4 w-4" />Send Gift</>}

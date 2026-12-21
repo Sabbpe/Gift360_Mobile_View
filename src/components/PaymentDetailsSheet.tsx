@@ -37,7 +37,6 @@ import {
 } from "@/components/ui/alert-dialog";
 import { fetchPlatformFeeConfig } from "@/api/brandsApi";
 import { fetchOrderDetails } from "@/api/orderApi";
-import { CONSENT_TEXTS, recordConsentQuietly } from "@/lib/consent";
 import {
   burnSuperCoinOrder,
   cancelSuperCoinHold,
@@ -2003,7 +2002,6 @@ const scBalance = useStoredSuperCoinBalance(user?.clientId, user?.mobile);
                   ? "We'll confirm with a quick Flipkart OTP and buy your voucher with SuperCoins. No cash is charged."
                   : `Save ₹${scPreviewDeduction.toFixed(2)} now. We'll confirm with a quick Flipkart OTP, then automatically start payment of ₹${displayTotal.toFixed(2)} via ${preferredPayment ? preferenceLabel(preferredPayment, paymentMethods) : "your chosen method"}.`}
               </AlertDialogDescription>
-              <p className="pt-1 text-sm text-foreground">{CONSENT_TEXTS.C4}</p>
             </AlertDialogHeader>
             <AlertDialogFooter>
               <AlertDialogCancel
@@ -2018,7 +2016,6 @@ const scBalance = useStoredSuperCoinBalance(user?.clientId, user?.mobile);
               </AlertDialogCancel>
               <AlertDialogAction
                 onClick={() => {
-                  recordConsentQuietly("C4", "GRANTED", "checkout");
                   setScPromptOpen(false);
                   void openSuperCoinFlow();
                 }}

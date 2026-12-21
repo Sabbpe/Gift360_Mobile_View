@@ -32,8 +32,10 @@ export function useConsentState() {
     if (!isAuthenticated || syncedRef.current || !query.data) return;
     syncedRef.current = true;
     syncPreLoginConsents(query.data)
-      .then((changed) => {
-        if (changed) queryClient.invalidateQueries({ queryKey: ["consents"] });
+      .then(async (changed) => {
+        // Wait for the account-linked C1 row to be fetched before the login
+        // notice decides whether this is an existing user.
+        if (changed) await queryClient.invalidateQueries({ queryKey: ["consents"] });
         setSynced(true);
       })
       .catch(() => setSynced(true));

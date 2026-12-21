@@ -1,12 +1,6 @@
 import { afterEach, describe, it, expect, vi, beforeEach } from "vitest";
 import { render, screen, fireEvent } from "@testing-library/react";
-import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { ScratchGate } from "../ScratchGate";
-
-// ScratchGate reads consent state (DPDP C1/C2), which needs a QueryClient.
-const queryClient = new QueryClient({
-  defaultOptions: { queries: { retry: false, staleTime: Infinity } },
-});
 
 const state = vi.hoisted(() => ({ config: { enabled: true, coins: 10, minVoucherValue: 50, monthlyCap: 3 } }));
 vi.mock("@/hooks/useGiftRewardConfig", async (importOriginal) => ({
@@ -21,19 +15,17 @@ vi.mock("wouter", () => ({
 
 const renderGate = (voucherAmount: string) =>
   render(
-    <QueryClientProvider client={queryClient}>
-      <ScratchGate
-        open
-        onClose={() => {}}
-        onConfirmScratch={async () => {}}
-        onConfirmGift={async () => {}}
-        isScratchLoading={false}
-        isGiftLoading={false}
-        brandName="Amazon"
-        voucherAmount={voucherAmount}
-        orderItemId="oi-1"
-      />
-    </QueryClientProvider>
+    <ScratchGate
+      open
+      onClose={() => {}}
+      onConfirmScratch={async () => {}}
+      onConfirmGift={async () => {}}
+      isScratchLoading={false}
+      isGiftLoading={false}
+      brandName="Amazon"
+      voucherAmount={voucherAmount}
+      orderItemId="oi-1"
+    />
   );
 
 beforeEach(() => {

@@ -5,7 +5,6 @@ import { CardPaymentReturn, RecoveredCardPanel } from "@/components/CardPaymentS
 import type { CardPaymentSnapshot, RecoveredCard } from "@/lib/cardPaymentReturn";
 import { Toaster } from "./components/ui/toaster";
 import CheckoutGateDialog from "./components/CheckoutGateDialog";
-import CookieConsentBanner from "./components/CookieConsentBanner";
 import ConsentNoticeStep from "./components/ConsentNoticeStep";
 import { TooltipProvider } from "./components/ui/tooltip";
 import { ThemeProvider } from "./contexts/SimpleTheme";
@@ -44,7 +43,6 @@ const MyOrders = lazy(() => import("./pages/MyOrders"));
 const OrderCheckout = lazy(() => import("./pages/OrderCheckout"));
 const OrderDetails = lazy(() => import("./pages/OrderDetails"));
 const Privacy = lazy(() => import("./pages/Privacy"));
-const SettingsPrivacy = lazy(() => import("./pages/SettingsPrivacy"));
 const Terms = lazy(() => import("./pages/Terms"));
 const Refund = lazy(() => import("./pages/Refund"));
 const DeleteAccount = lazy(() => import("./pages/DeleteAccount"));
@@ -161,7 +159,6 @@ function AppRoutes() {
       <Route path="/notifications" component={Notifications} />
       <Route path="/nearby" component={Nearby} />
       <Route path="/privacy" component={Privacy} />
-      <Route path="/settings/privacy" component={SettingsPrivacy} />
       <Route path="/terms" component={Terms} />
       <Route path="/refund" component={Refund} />
       <Route path="/delete-account" component={DeleteAccount} />
@@ -239,7 +236,6 @@ export default function App() {
                   </Suspense>
                   <Toaster />
                   <CheckoutGateDialog />
-                  <CookieConsentBanner />
                   <ConsentNoticeStep />
                   <GlobalSupportChat />
                   <FeedbackOrchestrator />

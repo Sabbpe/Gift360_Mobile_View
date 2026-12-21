@@ -23,8 +23,6 @@ export interface CheckoutGateRequest {
   requirements: CheckoutRequirements;
   needEmail: boolean;
   needLocation: boolean;
-  /** Order the payment belongs to — the C7 consent record carries it. */
-  orderNumber?: string;
   resolve: (location: CheckoutLocation | undefined) => void;
   reject: (err: Error) => void;
 }
@@ -82,7 +80,6 @@ export const runCheckoutGate = async (params: {
       requirements,
       needEmail,
       needLocation,
-      orderNumber: params.orderNumber,
       resolve: (loc) => {
         if (loc) rememberLocation(loc);
         resolve(loc ?? reuse);
