@@ -1,6 +1,9 @@
 window.dataLayer = window.dataLayer || [];
 function gtag(){dataLayer.push(arguments);}
-gtag('js', new Date());
+gtag('js', new Date());
+
+
+
 gtag('config', 'G-5R8D8NMYCQ', { send_page_view: false });
 
 (function(c,l,a,r,i,t,y){

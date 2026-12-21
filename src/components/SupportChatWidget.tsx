@@ -83,7 +83,7 @@ const msgKey = (m: TicketMessage, i: number) => `${m.id ?? i}:${m.createdAt}`;
 const START_CHIPS: { icon: string; label: string; go?: string; say?: string; loginOnly?: boolean }[] = [
   { icon: "\u{1F4CD}", label: "Offers near me", go: "/nearby" },
   { icon: "\u{1F6CD}\uFE0F", label: "Brands & cashback", say: "Brands and cashback" },
-  { icon: "\u{1F381}", label: "Picked for me", say: "Recommend me a voucher", loginOnly: true },
+   { icon: "\u{1F381}", label: "Picked for me", say: "Brands and cashback", loginOnly: true },
   { icon: "\u{1F4B0}", label: "SuperCoins", say: "SuperCoins" },
   { icon: "\u{1F4E6}", label: "Orders & payment help", say: "Orders" },
 ];
