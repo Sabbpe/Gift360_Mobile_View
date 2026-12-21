@@ -19,6 +19,9 @@ export interface ConsentRecordInput {
   text_sha256: string;
   screen: string;
   order_number?: string;
+  /** Device/browser id, used before login (sent in the body: Apache CORS
+   *  does not allow custom X-* request headers from the browser). */
+  anon_id?: string;
 }
 
 export interface ConsentState {
@@ -28,15 +31,17 @@ export interface ConsentState {
   granted_at?: string;
 }
 
-/** Server adds channel, app version, IP and time — those never come from here. */
+/**
+ * Server adds channel, app version, IP and time — those never come from here.
+ * No custom headers: the browser would fail Apache's CORS preflight. The
+ * anonymous device id travels in the body instead.
+ */
 export async function recordConsents(records: ConsentRecordInput[]): Promise<void> {
-  await apiClient.post("/v1/consents", records, {
-    headers: {
-      "X-Anon-Id": getDeviceId(),
-      "X-Client-Channel": "WEB",
-      "X-Client-Version": import.meta.env.VITE_APP_VERSION || "web",
-    },
-  });
+  const anonId = getDeviceId();
+  await apiClient.post(
+    "/v1/consents",
+    records.map((r) => ({ anon_id: anonId, ...r }))
+  );
 }
 
 /** Latest state per consent code for the logged-in user. */
