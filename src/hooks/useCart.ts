@@ -48,6 +48,8 @@ export const useCart = (clientId: string | undefined) => {
 const { data: cart, isLoading, isError, refetch } = useQuery({
   queryKey: ["cart", clientId],
   queryFn: () => getCart(clientId!),
+  refetchOnMount: true,
+  refetchOnWindowFocus: "always",
   enabled: !!clientId,
   staleTime: 30 * 1000,
   placeholderData: () => {
@@ -325,6 +327,7 @@ useEffect(() => {
         status: "PENDING",
       },
       items: cart.items.map((item) => ({
+        sourceCartItemId: item.itemId.startsWith("guest-") ? undefined : item.itemId,
         brandId: item.brandId,
         quantity: item.quantity,
         unitValue: item.unitValue,

@@ -4,6 +4,12 @@
 @tailwind components;
 @tailwind utilities;
 
+/* Keep modal backgrounds locked when CSP blocks runtime scrollbar compensation. */
+body[data-scroll-locked] {
+  overflow: hidden !important;
+  overscroll-behavior: contain;
+}
+
 /* ================================================================
    GIFT360 DESIGN SYSTEM — merged from reference perfect-playback
    ================================================================ */

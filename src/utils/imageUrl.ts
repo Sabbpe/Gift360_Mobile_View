@@ -8,6 +8,19 @@
  */
 
 export function getImageUrl(item: any): string | null {
+  const src = extractImageUrl(item);
+  // The catalogue still returns these retired URLs (404 or unresolved host).
+  switch (src) {
+    case "https://www.adivaha.com/gift-card/images/pizzahutcard_01.png":
+    case "https://www.adivaha.shop/asset/image/Pizza_Hut.png":
+    case "https://img.sabbpe.com/brands/starbucks.png":
+      return FALLBACK_IMAGE;
+    default:
+      return src;
+  }
+}
+
+function extractImageUrl(item: any): string | null {
   if (!item) return null;
 
   // Priority 1: Direct ImageUrl (from parsed API response)

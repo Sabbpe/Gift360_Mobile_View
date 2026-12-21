@@ -4,6 +4,7 @@
 // anywhere opens the PayUsingSheet, where the app / QR / card is chosen and the
 // payment actually starts.
 import { ChevronUp, Loader2, Wallet } from "lucide-react";
+import CanvasText from "@/components/CanvasText";
 
 export const payMethodSubtext = (code?: string | null): string => {
   switch ((code ?? "").trim().toUpperCase()) {
@@ -66,7 +67,7 @@ export default function PayUsingField({
 
       <span className="flex shrink-0 items-center gap-1.5 text-[17px] font-extrabold text-white">
         {loading && <Loader2 className="h-4 w-4 animate-spin" />}
-        {loading ? "Please wait…" : amountLabel}
+        {loading ? "Please wait…" : <CanvasText value={amountLabel} />}
       </span>
     </button>
   );

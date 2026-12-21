@@ -1,7 +1,11 @@
 import { Switch, Route, Router as WouterRouter, useLocation, Redirect } from "wouter";
 import { lazy, Suspense, useState, useEffect } from "react";
+import PayUsingSheet from "@/components/PayUsingSheet";
+import { CardPaymentReturn, RecoveredCardPanel } from "@/components/CardPaymentStatus";
+import type { CardPaymentSnapshot, RecoveredCard } from "@/lib/cardPaymentReturn";
 import { Toaster } from "./components/ui/toaster";
 import CheckoutGateDialog from "./components/CheckoutGateDialog";
+import ConsentNoticeStep from "./components/ConsentNoticeStep";
 import { TooltipProvider } from "./components/ui/tooltip";
 import { ThemeProvider } from "./contexts/SimpleTheme";
 import { GuideProvider } from "./contexts/GuideContext";
@@ -10,6 +14,7 @@ import { AuthProvider, useAuthContext } from "./contexts/AuthContext";
 import { ConfigProvider } from "./contexts/ConfigContext";
 import SupportChatWidget from "./components/SupportChatWidget";
 import FeedbackOrchestrator from "./components/FeedbackOrchestrator";
+import TamperedOrderGuard from "./components/TamperedOrderGuard";
 // import Onboarding from "./pages/Onboarding"; // Onboarding/splash screens disabled
 import { NotificationProvider } from "./contexts/NotificationContext";
 import { trackPageView } from "./lib/analytics";
@@ -36,9 +41,11 @@ const PaymentResult = lazy(() => import("./pages/PaymentResult"));
 const Orders = lazy(() => import("./pages/Orders"));
 const MyOrders = lazy(() => import("./pages/MyOrders"));
 const OrderCheckout = lazy(() => import("./pages/OrderCheckout"));
+const CheckoutDesign = lazy(() => import("./pages/CheckoutDesign"));
 const OrderDetails = lazy(() => import("./pages/OrderDetails"));
 const Privacy = lazy(() => import("./pages/Privacy"));
 const Terms = lazy(() => import("./pages/Terms"));
+const Consent = lazy(() => import("./pages/Consent"));
 const Refund = lazy(() => import("./pages/Refund"));
 const DeleteAccount = lazy(() => import("./pages/DeleteAccount"));
 const Profile = lazy(() => import("./pages/Profile"));
@@ -62,12 +69,14 @@ const ONBOARDING_KEY = "g360_onboarding_v3";
 // One-time or sensitive pages we never send a user back to after login.
 const NO_RETURN_PREFIXES = [
   "/payment-result", "/reset-password", "/forgot-password",
-  "/onboarding", "/admin", "/delete-account",
+  "/onboarding", "/admin", "/delete-account", "/checkout", "/consent",
 ];
 
 function AppRoutes() {
   const market = useCatalogueMarket();
-  const [location] = useLocation();
+  const [location, navigate] = useLocation();
+  const [restoredCardPayment, setRestoredCardPayment] = useState<CardPaymentSnapshot>();
+  const [recoveredCard, setRecoveredCard] = useState<RecoveredCard>();
   const { isAuthenticated } = useAuthContext();
   const [onboardingComplete, setOnboardingComplete] = useState(
     () => localStorage.getItem(ONBOARDING_KEY) === "true"
@@ -117,6 +126,7 @@ function AppRoutes() {
   // }
 
   return (
+    <>
     <Switch>
       <Route path="/" component={market !== "IN" ? Brands : Home} />
       <Route path="/distributor" component={DistributorLandingPage} />
@@ -135,7 +145,16 @@ function AppRoutes() {
       <Route path="/offers" component={market !== "IN" ? Brands : Offers} />
       <Route path="/voucher/:id" component={market !== "IN" ? Brands : VoucherDetails} />
       <Route path="/cart" component={Cart} />
-      <Route path="/payment-result" component={PaymentResult} />
+      <Route path="/checkout" component={CheckoutDesign} />
+      <Route path="/payment-result">
+        <CardPaymentReturn fallback={<PaymentResult onCardReturn={card => {
+          setRecoveredCard(card);
+          navigate("/", { replace: true });
+        }} />} onReturn={({ returnPath, ...checkout }) => {
+          setRestoredCardPayment(checkout);
+          navigate(returnPath, { replace: true });
+        }} />
+      </Route>
       <Route path="/orders" component={Orders} />
       <Route path="/my-orders" component={MyOrders} />
       <Route path="/my-orders/:orderNumber/checkout" component={OrderCheckout} />
@@ -144,6 +163,7 @@ function AppRoutes() {
       <Route path="/nearby" component={Nearby} />
       <Route path="/privacy" component={Privacy} />
       <Route path="/terms" component={Terms} />
+      <Route path="/consent" component={Consent} />
       <Route path="/refund" component={Refund} />
       <Route path="/delete-account" component={DeleteAccount} />
       <Route path="/profile" component={Profile} />
@@ -160,11 +180,33 @@ function AppRoutes() {
       <Route path="/admin" component={AdminDashboard} />
       <Route component={NotFound} />
     </Switch>
+    {recoveredCard && (
+      <RecoveredCardPanel card={recoveredCard} onClose={() => setRecoveredCard(undefined)}
+        onViewOrders={() => {
+          setRecoveredCard(undefined);
+          navigate("/orders");
+        }} />
+    )}
+    {restoredCardPayment && (
+      <PayUsingSheet {...restoredCardPayment} open restoredCardPayment
+        onClose={() => setRestoredCardPayment(undefined)}
+        onCardMethod={() => undefined}
+        onPaid={() => {
+          setRestoredCardPayment(undefined);
+          navigate("/orders");
+        }}
+        onLeavePending={() => {
+          setRestoredCardPayment(undefined);
+          navigate("/orders");
+        }}
+      />
+    )}
+    </>
   );
 }
 
 // Support chat (Shebby) on every page except where it would get in the way.
-const NO_SUPPORT_CHAT_PREFIXES = ["/admin", "/onboarding", "/login", "/register", "/forgot-password", "/reset-password"];
+const NO_SUPPORT_CHAT_PREFIXES = ["/admin", "/onboarding", "/login", "/register", "/forgot-password", "/reset-password", "/checkout"];
 
 function GlobalSupportChat() {
   const [location] = useLocation();
@@ -198,8 +240,10 @@ export default function App() {
                   </Suspense>
                   <Toaster />
                   <CheckoutGateDialog />
+                  <ConsentNoticeStep />
                   <GlobalSupportChat />
                   <FeedbackOrchestrator />
+                  <TamperedOrderGuard />
                 </ConfigProvider>
               </NotificationProvider>
             </AuthProvider>

@@ -17,6 +17,7 @@ import { CheckCircle2, XCircle, Clock, Loader2 } from "lucide-react";
 import { decrypt } from "@/utils/encryption";
 import { fetchOrderDetails } from "@/api/orderApi";
 import { resumeSession } from "@/api/sessionResumeApi";
+import { recoverCard, type RecoveredCard } from "@/lib/cardPaymentReturn";
 import { useAuthContext } from "@/contexts/AuthContext";
 import type { AuthUser } from "@/types/auth";
 import type { GiftcardOrderDetailsResponse } from "@/types/order";
@@ -306,13 +307,16 @@ function SuccessView({
   );
 }
 
-export default function PaymentResult() {
+export default function PaymentResult({ onCardReturn }: { onCardReturn: (card: RecoveredCard) => void }) {
   const [, setLocation] = useLocation();
   const searchParams = useSearch();
   const { addNotification } = useNotification();
   const { setUser } = useAuthContext();
 
   const [loading, setLoading] = useState(true);
+  const [checkingMethod, setCheckingMethod] = useState(true);
+  const cardReturnRef = useRef(onCardReturn);
+  cardReturnRef.current = onCardReturn;
   const [decryptedOrderNumber, setDecryptedOrderNumber] = useState<string>("");
   const [orderDetails, setOrderDetails] = useState<GiftcardOrderDetailsResponse | null>(null);
   const [orderDetailsLoading, setOrderDetailsLoading] = useState(false);
@@ -375,7 +379,7 @@ export default function PaymentResult() {
       if (statusLower === "success") {
         status = "success";
         message = "Your payment has been processed successfully!";
-      } else if (statusLower === "failure") {
+      } else if (statusLower === "failure" || statusLower === "failed") {
         status = "error";
         message = "Payment could not be processed. Please try again.";
       } else if (statusLower === "usercancelled") {
@@ -517,10 +521,17 @@ export default function PaymentResult() {
   }, [calloutReward?.quizStartExpiresAt]);
   */
 
-  // Decrypt transaction ID and extract the order number (read-only).
+  // A gateway can return to a different origin/tab with no sessionStorage
+  // snapshot. Recover only the method from the matching authenticated order.
   useEffect(() => {
+    let active = true;
     const decryptTransactionId = async () => {
-      if (!paymentData.encryptedTransactionId) return;
+      setCheckingMethod(true);
+      setDecryptedOrderNumber("");
+      if (!paymentData.encryptedTransactionId) {
+        setCheckingMethod(false);
+        return;
+      }
       try {
         const normalizedTxnId = (paymentData.encryptedTransactionId || "").trim().replace(/ /g, "+");
         const decrypted = await decrypt(normalizedTxnId);
@@ -532,15 +543,30 @@ export default function PaymentResult() {
         if (!orderNumber) {
           throw new Error("Empty order number after decryption");
         }
+        await resumePromiseRef.current;
+        if (!active) return;
+        const details = await fetchOrderDetails(orderNumber).catch(() => null);
+        if (!active) return;
+        const card = details && recoverCard(orderNumber, details);
+        if (card) {
+          cardReturnRef.current(card);
+          return;
+        }
+        if (details?.orderNumber === orderNumber) setOrderDetails(details);
         setDecryptedOrderNumber(orderNumber);
+        setCheckingMethod(false);
         console.log("✅ Order Number:", orderNumber);
       } catch (error) {
         console.error("❌ Decryption failed:", error);
-        setDecryptedOrderNumber("");
+        if (active) {
+          setDecryptedOrderNumber("");
+          setCheckingMethod(false);
+        }
       }
     };
 
     decryptTransactionId();
+    return () => { active = false; };
   }, [paymentData.encryptedTransactionId]);
 
   // Initial loading spinner
@@ -549,10 +575,63 @@ export default function PaymentResult() {
     return () => clearTimeout(timer);
   }, []);
 
+  const [verifiedReturn, setVerifiedReturn] = useState<{ token: string; status: "success" | "error" }>();
+  const returnToken = paymentData.encryptedTransactionId;
+  const verifiedStatus = verifiedReturn?.token === returnToken
+    ? verifiedReturn.status
+    : undefined;
+  const paymentStatus = verifiedStatus ?? (paymentData.status === "success" ? "pending" : paymentData.status);
+  const paymentMessage = verifiedStatus === "success"
+    ? "Your payment has been processed successfully!"
+    : verifiedStatus === "error"
+      ? "Payment could not be processed. Please try again."
+      : paymentStatus === "pending" ? "Waiting for payment confirmation." : paymentData.message;
+
+  useEffect(() => {
+    if (paymentData.status === "error" || !returnToken || !decryptedOrderNumber || checkingMethod) return;
+
+    let cancelled = false;
+    let timer: number | undefined;
+    const deadline = Date.now() + 60_000;
+
+    const checkStatus = async () => {
+      try {
+        const order = await fetchOrderDetails(decryptedOrderNumber);
+        if (cancelled) return;
+        const orderStatus = order.orderNumber === decryptedOrderNumber ? order.status?.toUpperCase() : undefined;
+        if (orderStatus === "PAID" || orderStatus === "FAILED" || orderStatus === "TAMPERED") {
+          setVerifiedReturn({ token: returnToken, status: orderStatus === "PAID" ? "success" : "error" });
+          const url = new URL(window.location.href);
+          if (url.searchParams.get("status")?.toLowerCase() === "pending" &&
+              url.searchParams.get("txnid") === returnToken) {
+            url.searchParams.set("status", orderStatus === "PAID" ? "SUCCESS" : "FAILED");
+            window.history.replaceState(window.history.state, "", url);
+          }
+          return;
+        }
+      } catch {
+        // A transient read failure leaves the payment pending.
+      }
+
+      if (!cancelled && Date.now() < deadline) {
+        timer = window.setTimeout(checkStatus, 3000);
+      }
+    };
+
+    void (async () => {
+      await resumePromiseRef.current;
+      if (!cancelled) await checkStatus();
+    })();
+
+    return () => {
+      cancelled = true;
+      window.clearTimeout(timer);
+    };
+  }, [paymentData.status, returnToken, decryptedOrderNumber, checkingMethod]);
   // Read-only success handling: notify + analytics + load order details once.
   // No order-status update, no coupons fetch, no reservation confirm/release.
   useEffect(() => {
-    if (loading || paymentData.status !== "success" || !decryptedOrderNumber) return;
+    if (loading || checkingMethod || paymentStatus !== "success" || !decryptedOrderNumber) return;
 
     sessionStorage.setItem("justReturnedFromPayment", "true");
 
@@ -581,10 +660,10 @@ export default function PaymentResult() {
           /* ignore — read-only fallback */
         }
       }
-      await loadOrderDetails(decryptedOrderNumber);
+      if (!orderDetails || orderDetails.status?.toUpperCase() !== "PAID") await loadOrderDetails(decryptedOrderNumber);
     })();
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [loading, paymentData.status, decryptedOrderNumber]);
+  }, [loading, checkingMethod, paymentStatus, decryptedOrderNumber]);
 
   // Quiet re-read of the order (no loading flicker) for late-credited rewards.
   const refreshOrderQuiet = useCallback(() => {
@@ -604,7 +683,7 @@ export default function PaymentResult() {
     if (loading) {
       return <Loader2 className="h-20 w-20 text-amber-300 animate-spin" />;
     }
-    switch (paymentData.status) {
+    switch (paymentStatus) {
       case "success":
         return (
           <div className="relative">
@@ -622,7 +701,7 @@ export default function PaymentResult() {
 
   const getStatusTitle = () => {
     if (loading) return "Processing...";
-    switch (paymentData.status) {
+    switch (paymentStatus) {
       case "success":
         return "Payment Successful";
       case "pending":
@@ -634,7 +713,7 @@ export default function PaymentResult() {
   };
 
   const getStatusColor = () => {
-    switch (paymentData.status) {
+    switch (paymentStatus) {
       case "success":
         return "text-green-400";
       case "pending":
@@ -646,13 +725,15 @@ export default function PaymentResult() {
   };
 
   const statusLabel =
-    paymentData.status === "success"
+    paymentStatus === "success"
       ? "SUCCESS"
-      : paymentData.status === "pending"
+      : paymentStatus === "pending"
       ? "PENDING"
       : "FAILED";
 
-  if (!loading && paymentData.status === "success") {
+  if (checkingMethod) return <p role="status" className="p-6 text-center text-violet-800">Restoring your checkout…</p>;
+
+  if (!loading && paymentStatus === "success") {
     return (
       <div className="min-h-screen flex flex-col" style={{ background: 'linear-gradient(179.75deg, #9747FF -117.65%, #FFFFFF 99.79%)' }}>
         <Header />
@@ -686,14 +767,14 @@ export default function PaymentResult() {
             </CardTitle>
 
             <p className="text-muted-foreground text-sm sm:text-base max-w-md mx-auto">
-              {paymentData.message}
+              {paymentMessage}
             </p>
           </CardHeader>
 
           <CardContent className="space-y-6 pb-8">
             {!loading && (
               <div className="p-5 rounded-xl border bg-muted/20 space-y-4">
-                {paymentData.status === "success" && (
+                {paymentStatus === "success" && (
                   <div className="p-3 rounded-lg border bg-[rgba(151,71,255,0.08)] border-[rgba(151,71,255,0.25)] space-y-2">
                     <div className="flex items-center gap-2 text-sm text-[#7C3AED] font-medium">
                       <CheckCircle2 className="h-4 w-4" />
@@ -709,11 +790,11 @@ export default function PaymentResult() {
                   </div>
                 )}
 
-                {paymentData.status !== "success" && (
+                {paymentStatus !== "success" && (
                   <div className="space-y-2">
                     <div className="p-3 rounded-lg border bg-yellow-50 dark:bg-yellow-900/20 space-y-1">
                       <p className="text-sm text-yellow-800 dark:text-yellow-300 font-medium">
-                        {paymentData.status === "pending"
+                        {paymentStatus === "pending"
                           ? "Your payment is being confirmed. This page will not modify your order."
                           : "Payment was not completed. You can retry from the cart."}
                       </p>
@@ -760,7 +841,7 @@ export default function PaymentResult() {
                 )}
                 */}
 
-                {paymentData.status === "success" &&
+                {paymentStatus === "success" &&
                   (orderDetailsLoading ||
                     (orderDetails?.coinsRedeemed !== null &&
                       orderDetails?.coinsRedeemed !== undefined &&
@@ -787,7 +868,7 @@ export default function PaymentResult() {
                   </div>
                 )}
 
-                {paymentData.status === "success" &&
+                {paymentStatus === "success" &&
                   (orderDetailsLoading ||
                     (orderDetails?.cashbackEarned !== null &&
                       orderDetails?.cashbackEarned !== undefined)) && (
@@ -827,7 +908,7 @@ export default function PaymentResult() {
 
             {/* Action Buttons */}
             <div className="flex flex-col sm:flex-row gap-3 pt-4">
-              {paymentData.status === "success" ? (
+              {paymentStatus === "success" ? (
                 <>
                   <Button
                     size="lg"
@@ -870,7 +951,7 @@ export default function PaymentResult() {
             </div>
 
             {/* Support Section */}
-            {paymentData.status === "error" && (
+            {paymentStatus === "error" && (
               <div className="text-center pt-4 border-t">
                 <p className="text-sm text-muted-foreground mb-2">
                   Need assistance with your payment?

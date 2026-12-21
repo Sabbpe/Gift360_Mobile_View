@@ -27,13 +27,10 @@ export const apiBrands = [
 
     // convert string → real JSON object
     Images: {
-      thumbnail:
-        "https://gbdev.s3.amazonaws.com/uat/product/CNPIN/d/thumbnail/324_microsite.png",
-      mobile:
-        "https://gbdev.s3.amazonaws.com/uat/product/CNPIN/d/mobile/324_microsite.png",
-      base: "https://gbdev.s3.amazonaws.com/uat/product/CNPIN/d/image/324_microsite.png",
-      small:
-        "https://gbdev.s3.amazonaws.com/uat/product/CNPIN/d/small_image/324_microsite.png",
+      thumbnail: "/brand-placeholder.png",
+      mobile: "/brand-placeholder.png",
+      base: "/brand-placeholder.png",
+      small: "/brand-placeholder.png",
     },
 
     TnC: { "1": "tete" },
@@ -53,13 +50,10 @@ export const apiBrands = [
     Description: "API TESTING - Voucher code",
 
     Images: {
-      thumbnail:
-        "https://gbdev.s3.amazonaws.com/uat/product/VOUCHERCODE/d/thumbnail/325_microsite.jpg",
-      mobile:
-        "https://gbdev.s3.amazonaws.com/uat/product/VOUCHERCODE/d/mobile/325_microsite.jpg",
-      base: "https://gbdev.s3.amazonaws.com/uat/product/VOUCHERCODE/d/image/325_microsite.jpg",
-      small:
-        "https://gbdev.s3.amazonaws.com/uat/product/VOUCHERCODE/d/small_image/325_microsite.jpg",
+      thumbnail: "/brand-placeholder.png",
+      mobile: "/brand-placeholder.png",
+      base: "/brand-placeholder.png",
+      small: "/brand-placeholder.png",
     },
 
     TnC: {},
@@ -117,8 +111,8 @@ export const apiBrands = [
     Description: "Pizza Hut is a global restaurant chain...",
 
     Images: {
-      thumbnail: "https://www.adivaha.shop/asset/image/Pizza_Hut.png",
-      featured: "https://www.adivaha.com/gift-card/images/pizzahutcard_01.png",
+      thumbnail: "/brand-placeholder.png",
+      featured: "/brand-placeholder.png",
     },
 
     TnC: "1. This Pizza Hut E-Gift Card (E-GC) is issued by...",
@@ -133,17 +127,17 @@ export const apiBrands = [
       {
         title: "Locate a Pizza Hut restaurant near you.",
         image:
-          "http://cards.vdwebapi.com/media/uploads/products/redeemsteps/PizzaHut/1.jpg",
+          "https://cards.vdwebapi.com/media/uploads/products/redeemsteps/PizzaHut/1.jpg",
       },
       {
         title: "Notify cashier...",
         image:
-          "http://cards.vdwebapi.com/media/uploads/products/redeemsteps/PizzaHut/2.jpg",
+          "https://cards.vdwebapi.com/media/uploads/products/redeemsteps/PizzaHut/2.jpg",
       },
       {
         title: "Place your order...",
         image:
-          "http://cards.vdwebapi.com/media/uploads/products/redeemsteps/PizzaHut/3.jpg",
+          "https://cards.vdwebapi.com/media/uploads/products/redeemsteps/PizzaHut/3.jpg",
       },
     ],
   },

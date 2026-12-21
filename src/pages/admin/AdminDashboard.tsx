@@ -1,3 +1,4 @@
+import CheckoutInbox from "./CheckoutInbox";
 // src/pages/Admin/AdminDashboard.tsx
 import { useEffect, useState, useCallback } from "react";
 import {
@@ -522,6 +523,7 @@ export default function AdminDashboard() {
           </Button>
         </div>
 
+        <CheckoutInbox />
         <DateRangeBar
           from={from}
           to={to}

@@ -11,7 +11,8 @@ import { useCreateOrder } from "@/hooks/useCreateOrder";
 import { useValidateOrder } from "@/hooks/useValidateOrder";
 import { useBackendPaymentInitiation } from "@/hooks/useBackendPaymentInitiation";
 import { usePaymentMethodFees, computeMethodFee } from "@/hooks/usePaymentMethodFees";
-import PayUsingSheet from "@/components/PayUsingSheet";
+import PayUsingSheet, { preferenceLabel, type PaymentPreference, type ValidatedPayment } from "@/components/PayUsingSheet";
+import { inlineCardCheckoutUrl } from "@/components/InlineCardCheckout";
 import PayUsingField, { payMethodSubtext } from "@/components/PayUsingField";
 import { useSuperCoinEarnEstimate } from "@/hooks/useSuperCoinEarnEstimate";
 import { isSuperCoinEligible } from "@/lib/supercoin-excluded-brands";
@@ -52,7 +53,7 @@ import { getImageUrl } from "@/utils/imageUrl";
 
 import { useHideSupportFab } from "@/hooks/useHideSupportFab";
 
-import { easebuzzPaymentModes, isUpiPaymentMethod } from "@/lib/paymentModes";
+import { easebuzzPaymentModes } from "@/lib/paymentModes";
 import { useFetchWallet } from "@/hooks/useFetchWallet";
 import { useStoredSuperCoinBalance } from "@/hooks/useStoredSuperCoinBalance";
 const MAX_QUANTITY_PER_ITEM = 3;
@@ -126,7 +127,7 @@ export default function PaymentDetailsSheet({
   const [showSuccess, setShowSuccess] = useState(false);
   const [isProcessing, setIsProcessing] = useState(false);
   const { user } = useAuthContext();
-  const { addToCart, clearCart } = useCart(user?.clientId);
+  const { addToCart } = useCart(user?.clientId);
   const [, navigate] = useLocation();
   const { toast } = useToast();
 
@@ -185,7 +186,9 @@ export default function PaymentDetailsSheet({
   const [payPanelOpen, setPayPanelOpen] = useState(false);
   // Juspay UPI-intent gateway: when enabled, Pay Now opens the deeplink sheet
   // instead of the Easebuzz hosted redirect. Easebuzz code path is untouched.
-  const [payUsingOrder, setPayUsingOrder] = useState<string | null>(null);
+  const [payUsingOrder, setPayUsingOrder] = useState<ValidatedPayment | null>(null);
+  const [choosingPreference, setChoosingPreference] = useState(false);
+  const [preferredPayment, setPreferredPayment] = useState<PaymentPreference>();
   const [payMode, setPayMode] = useState<PayMode | null>(null);
 
   // Cashback-points (wallet) redemption — same hook Cart uses; the query is
@@ -582,7 +585,7 @@ const scBalance = useStoredSuperCoinBalance(user?.clientId, user?.mobile);
     return response.orderNumber;
   };
 
-  const startBackendPayment = (orderNumber: string, methodCode?: string) => {
+  const startBackendPayment = (orderNumber: string, methodCode?: string, inline?: (url: URL | null, hostedUrl?: string) => void) => {
     backendPaymentMutation.mutate(
       {
         orderNumber,
@@ -597,6 +600,7 @@ const scBalance = useStoredSuperCoinBalance(user?.clientId, user?.mobile);
             response.payment_url || response.paymentUrl || response.data;
 
           if (!isSuccess || !paymentUrl) {
+            inline?.(null);
             void unholdSuperCoin();
             setPaymentFlowOpen(false);
             setIsProcessing(false);
@@ -613,14 +617,14 @@ const scBalance = useStoredSuperCoinBalance(user?.clientId, user?.mobile);
           // The hold is redeemed server-side against this order; just drop the
           // local reference (same as Cart before redirecting).
           scHoldContextRef.current = null;
-          try {
-            clearCart();
-          } catch (e) {
-            console.warn("Failed to clear cart before redirect", e);
+          if (inline) {
+            inline(inlineCardCheckoutUrl(paymentUrl), paymentUrl);
+            return;
           }
           window.location.href = paymentUrl;
         },
         onError: (error: any) => {
+          inline?.(null);
           void unholdSuperCoin();
           setPaymentFlowOpen(false);
           setIsProcessing(false);
@@ -689,7 +693,7 @@ const scBalance = useStoredSuperCoinBalance(user?.clientId, user?.mobile);
     }
   };
 
-  const doPay = async (choice: 'EASEBUZZ' | 'CHOOSE' | 'COINS' = 'EASEBUZZ') => {
+  const doPay = async (choice: 'EASEBUZZ' | 'CHOOSE' | 'COINS' = 'EASEBUZZ', preference?: PaymentPreference) => {
     if (!user?.clientId) {
       toast({
         title: "Login required",
@@ -706,6 +710,9 @@ const scBalance = useStoredSuperCoinBalance(user?.clientId, user?.mobile);
     setPaymentFlowOpen(true);
     try {
       const orderNumber = await ensureOrder();
+      if (preference && (orderNumber !== scOrderNumber || !scHoldContextRef.current || superCoinDeduction <= 0)) {
+        throw new Error("SuperCoin redemption changed. Please review your order again.");
+      }
       if (choice === 'COINS') {
         await payWithCoins(orderNumber);
         return;
@@ -719,7 +726,7 @@ const scBalance = useStoredSuperCoinBalance(user?.clientId, user?.mobile);
         walletUsed: useWalletBalance,
       });
 
-      if (!validation.valid) {
+      if (!validation.valid || (preference && !scHoldContextRef.current)) {
         void unholdSuperCoin();
         setPaymentFlowOpen(false);
         setIsProcessing(false);
@@ -734,7 +741,7 @@ const scBalance = useStoredSuperCoinBalance(user?.clientId, user?.mobile);
       if (choice === 'CHOOSE') {
         setPaymentFlowOpen(false);
         setIsProcessing(false);
-        setPayUsingOrder(orderNumber);
+        setPayUsingOrder({ orderNumber, preference });
         return;
       }
       startBackendPayment(orderNumber);
@@ -803,9 +810,9 @@ const scBalance = useStoredSuperCoinBalance(user?.clientId, user?.mobile);
     }
   };
 
-  // Single checkout button: always opens the full payment chooser (after the
-  // SuperCoin prompt when coins are selected but not yet authorised).
+  // Select the cash leg before authorizing a mixed SuperCoin payment.
   const handlePayUsingPressed = () => {
+    setPreferredPayment(undefined);
     payViaRef.current = "CHOOSE";
     setScCoinsOnlyFlow(false);
     if (!user?.clientId) {
@@ -817,7 +824,8 @@ const scBalance = useStoredSuperCoinBalance(user?.clientId, user?.mobile);
       return;
     }
     if (inSuperCoinMode && !scAuthorized && scPreviewDeduction > 0) {
-      setScPromptOpen(true);
+      if (displayCash > 0) setChoosingPreference(true);
+      else setScPromptOpen(true);
       return;
     }
     void doPay("CHOOSE");
@@ -826,6 +834,7 @@ const scBalance = useStoredSuperCoinBalance(user?.clientId, user?.mobile);
   // "Pay with SuperCoins": coins cover the whole price. Confirm, take the
   // Flipkart OTP, then settle with burn-and-order.
   const handlePayWithCoinsPressed = () => {
+    setPreferredPayment(undefined);
     payViaRef.current = "COINS";
     setScCoinsOnlyFlow(true);
     if (!user?.clientId) {
@@ -1928,8 +1937,8 @@ const scBalance = useStoredSuperCoinBalance(user?.clientId, user?.mobile);
                     />
                   ) : (
                     <PayUsingField
-                      label={activePaymentMethod?.label ?? "UPI"}
-                      subtext={payMethodSubtext(activePaymentMethod?.code)}
+                      label={scPreviewDeduction > 0 ? "SC + Cash" : activePaymentMethod?.label ?? "UPI"}
+                      subtext={scPreviewDeduction > 0 ? "Choose a payment method" : payMethodSubtext(activePaymentMethod?.code)}
                       amountLabel={`Pay ₹${displayTotal.toFixed(2)}`}
                       onClick={handlePayUsingPressed}
                       disabled={isProcessing || displayTotal <= 0}
@@ -1945,6 +1954,7 @@ const scBalance = useStoredSuperCoinBalance(user?.clientId, user?.mobile);
         {/* ---------------------------------------------------------------- */}
         {superCoinIdentity && (
           <SuperCoinOTPModal
+          checkoutMethod={preferredPayment?.kind === "gateway" ? preferredPayment.code : preferredPayment ? "UPI" : activePaymentMethod?.code ?? selectedPaymentMethod}
             open={scOTPModalOpen}
             onClose={() => {
               setScOTPModalOpen(false);
@@ -1972,7 +1982,9 @@ const scBalance = useStoredSuperCoinBalance(user?.clientId, user?.mobile);
           open={scRedeemedOpen}
           onContinue={() => {
             setScRedeemedOpen(false);
-            void doPay(payViaRef.current);
+            const preference = preferredPayment;
+            setPreferredPayment(undefined);
+            void doPay(payViaRef.current, preference);
           }}
         />
 
@@ -1988,7 +2000,7 @@ const scBalance = useStoredSuperCoinBalance(user?.clientId, user?.mobile);
               <AlertDialogDescription>
                 {payViaRef.current === "COINS"
                   ? "We'll confirm with a quick Flipkart OTP and buy your voucher with SuperCoins. No cash is charged."
-                  : `Save ₹${scPreviewDeduction.toFixed(2)} now. We'll confirm with a quick Flipkart OTP, then you pay the remaining ₹${displayTotal.toFixed(2)}.`}
+                  : `Save ₹${scPreviewDeduction.toFixed(2)} now. We'll confirm with a quick Flipkart OTP, then automatically start payment of ₹${displayTotal.toFixed(2)} via ${preferredPayment ? preferenceLabel(preferredPayment, paymentMethods) : "your chosen method"}.`}
               </AlertDialogDescription>
             </AlertDialogHeader>
             <AlertDialogFooter>
@@ -2048,12 +2060,22 @@ const scBalance = useStoredSuperCoinBalance(user?.clientId, user?.mobile);
         <PaymentFlowSheet open={paymentFlowOpen} state="loading" />
 
       <PayUsingSheet
-        open={!!payUsingOrder}
-        orderNumber={payUsingOrder ?? ""}
+        open={choosingPreference || !!payUsingOrder}
+        orderNumber={payUsingOrder?.orderNumber ?? ""}
+        autoStart={payUsingOrder?.preference}
+        onPrefer={choosingPreference ? (choice) => {
+          setPreferredPayment(choice);
+          setSelectedPaymentMethod(choice.kind === "gateway" ? choice.code : "UPI");
+          setChoosingPreference(false);
+          setScPromptOpen(true);
+        } : undefined}
         cashAmount={displayCash}
         methods={paymentMethods}
         amountLabel={`₹${displayTotal.toFixed(2)}`}
-        onClose={() => setPayUsingOrder(null)}
+        onClose={() => {
+          setChoosingPreference(false);
+          setPayUsingOrder(null);
+        }}
         onLeavePending={() => {
           setPayUsingOrder(null);
           window.location.assign("/orders");
@@ -2062,22 +2084,14 @@ const scBalance = useStoredSuperCoinBalance(user?.clientId, user?.mobile);
           setPayUsingOrder(null);
           window.location.assign("/orders");
         }}
-        onCardMethod={(code) => {
-          const ref = payUsingOrder;
+        onCardMethod={(code, inline) => {
+          const ref = payUsingOrder?.orderNumber;
           if (!ref) return;
           setSelectedPaymentMethod(code);
-          setPayUsingOrder(null);
-          startBackendPayment(ref, code);
+          if (!inline) setPayUsingOrder(null);
+          startBackendPayment(ref, code, inline);
         }}
-        onFallbackToOtherMethods={(code) => {
-          const ref = payUsingOrder;
-          if (!ref) return;
-          const fallback =
-            code ?? paymentMethods.find((m) => !isUpiPaymentMethod(m.code))?.code;
-          if (fallback) setSelectedPaymentMethod(fallback);
-          setPayUsingOrder(null);
-          startBackendPayment(ref, fallback);
-        }}
+        showOtherMethods
       />
 
       <AddToCartSuccessModal open={showSuccess} />

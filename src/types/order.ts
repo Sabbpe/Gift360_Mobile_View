@@ -166,6 +166,7 @@ export interface ValidateOrderResponse {
 }
 
 export interface GiftcardOrderDetailsResponse {
+  feeMethod?: string | null;
   orderId: string;
   orderNumber: string;
   clientId: string;

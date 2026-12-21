@@ -2,6 +2,7 @@ import { useState, useRef } from "react";
 import { Link, useLocation } from "wouter";
 import { AlertCircle } from "lucide-react";
 import { Input } from "@/components/ui/input";
+import { Checkbox } from "@/components/ui/checkbox";
 import DiwaliAuthShell from "@/components/DiwaliAuthShell";
 import ShoppingMarketSelect from "@/components/ShoppingMarketSelect";
 import PhoneCountrySelect, {
@@ -21,6 +22,7 @@ import { decodeJwtPayload } from "@/api/authApi";
 import { checkEmail } from "@/api/checkoutApi";
 import { invalidEmailMessage } from "@/components/CheckoutGateDialog";
 import TurnstileWidget, { turnstileEnabled, type TurnstileHandle } from "@/components/TurnstileWidget";
+import { AGE_GATE_TEXT, recordConsent } from "@/lib/consent";
 
 export default function Register() {
   const [, setLocation] = useLocation();
@@ -51,6 +53,30 @@ export default function Register() {
   const registerVerifyOtpMutation = useRegisterVerifyOtp();
   const { setUser } = useAuthContext();
   const { toast } = useToast();
+
+  // DPDP (spec section 2, C1): unticked checkboxes; both must be ticked before
+  // "Send OTP". Recording C1 is what lets verify-otp pass server-side.
+  const [c1Accepted, setC1Accepted] = useState(false);
+  const [ageAccepted, setAgeAccepted] = useState(false);
+  const [consentSaving, setConsentSaving] = useState(false);
+
+  const handleC1Toggle = async (checked: boolean) => {
+    setConsentSaving(true);
+    try {
+      await recordConsent("C1", checked ? "GRANTED" : "WITHDRAWN", "signup");
+      setC1Accepted(checked);
+    } catch {
+      toast({
+        title: "Could not save your consent",
+        description: "Please check your connection and try again.",
+        variant: "destructive",
+        duration: 4000,
+      });
+    } finally {
+      setConsentSaving(false);
+    }
+  };
+
 
   const validateEmail = (e: string) => /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(e);
   const validateMobile = (m: string) => /^[0-9]{10}$/.test(m);
@@ -264,6 +290,39 @@ export default function Register() {
         {!phoneOtpSupported && <p role="status" className="mt-1 text-[11px] text-amber-700">{GCC_PHONE_OTP_UNAVAILABLE}</p>}
       </div>
 
+      {/* C1 + age gate (DPDP spec sections 2 and 6) — never pre-ticked */}
+      <div className="mb-2 space-y-1.5">
+        <label className="flex cursor-pointer items-start gap-2 text-[10px] leading-[1.45] text-[#4E4E4E]">
+          <Checkbox
+            checked={c1Accepted}
+            disabled={consentSaving}
+            onCheckedChange={(v) => void handleC1Toggle(v === true)}
+            className="mt-0.5 data-[state=checked]:bg-[#6E1F86] data-[state=checked]:border-[#6E1F86]"
+          />
+          <span>
+            I have read and agree to the{" "}
+            <Link href="/terms" className="font-semibold text-[#B5246F] underline">
+              Terms of Use
+            </Link>{" "}
+            and{" "}
+            <Link href="/privacy" className="font-semibold text-[#B5246F] underline">
+              Privacy Policy
+            </Link>{" "}
+            of Gift360 and consent to processing of my personal data for account
+            creation, orders, payments, delivery of Vouchers, fraud prevention and
+            legal compliance.
+          </span>
+        </label>
+        <label className="flex cursor-pointer items-start gap-2 text-[10px] leading-[1.45] text-[#4E4E4E]">
+          <Checkbox
+            checked={ageAccepted}
+            onCheckedChange={(v) => setAgeAccepted(v === true)}
+            className="mt-0.5 data-[state=checked]:bg-[#6E1F86] data-[state=checked]:border-[#6E1F86]"
+          />
+          <span>{AGE_GATE_TEXT}</span>
+        </label>
+      </div>
+
       <TurnstileWidget ref={turnstileRef} onToken={setCaptchaToken} onUnavailable={() => setCaptchaUnavailable(true)} />
 
       {/* Send OTP / OTP verify */}
@@ -271,7 +330,7 @@ export default function Register() {
         <button
           type="button"
           onClick={handleSendOtp}
-          disabled={!phoneOtpSupported || !validateMobile(mobile) || !validateEmail(email) || !fullName.trim() || captchaMissing || registerSendOtpMutation.isPending}
+          disabled={(!phoneOtpSupported || !validateMobile(mobile) || !validateEmail(email) || !fullName.trim() || captchaMissing || registerSendOtpMutation.isPending) || (!validateMobile(mobile) || !validateEmail(email) || !fullName.trim() || captchaMissing || registerSendOtpMutation.isPending || !c1Accepted || !ageAccepted || consentSaving)}
           className="w-full h-9 rounded-[10px] font-semibold text-[12px] text-white flex items-center justify-center gap-2 active:scale-[0.98] transition-all disabled:opacity-50"
           style={{
             background: "linear-gradient(180deg, #6E1F86 0%, #3A1458 100%)",
