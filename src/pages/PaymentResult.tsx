@@ -11,7 +11,6 @@ import { useLocation, useSearch } from "wouter";
 import { useNotification } from "@/contexts/NotificationContext";
 import Header from "@/components/Header";
 import Footer from "@/components/Footer";
-import MarketingConsentCard from "@/components/MarketingConsentCard";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { CheckCircle2, XCircle, Clock, Loader2 } from "lucide-react";
@@ -747,7 +746,6 @@ export default function PaymentResult({ onCardReturn }: { onCardReturn: (card: R
           onGoVouchers={goToVouchers}
           onContinueShopping={() => setLocation("/")}
         />
-        <MarketingConsentCard />
         <Footer />
       </div>
     );

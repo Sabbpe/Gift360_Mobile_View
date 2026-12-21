@@ -16,7 +16,7 @@ import { decodeJwtPayload } from "@/api/authApi";
 import { checkEmail } from "@/api/checkoutApi";
 import { invalidEmailMessage } from "@/components/CheckoutGateDialog";
 import TurnstileWidget, { turnstileEnabled, type TurnstileHandle } from "@/components/TurnstileWidget";
-import { AGE_GATE_TEXT, SIGNUP_NOTICE, recordConsent } from "@/lib/consent";
+import { AGE_GATE_TEXT, recordConsent } from "@/lib/consent";
 
 export default function Register() {
   const [, setLocation] = useLocation();
@@ -70,7 +70,6 @@ export default function Register() {
     }
   };
 
-  const noticeBody = SIGNUP_NOTICE.split("Read the full ")[0];
 
   const validateEmail = (e: string) => /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(e);
   const validateMobile = (m: string) => /^[0-9]{10}$/.test(m);
@@ -246,22 +245,6 @@ export default function Register() {
             ?
           </p>
         )}
-      </div>
-
-      {/* Sign-up notice (DPDP spec section 3) — shown before C1, above the mobile field */}
-      <div className="mb-2 rounded-[10px] border border-[#E7D9F0] bg-[#FAF5FD] p-2.5 text-[10px] leading-[1.5] text-[#4E4E4E]">
-        <p>
-          {noticeBody}
-          Read the full{" "}
-          <Link href="/privacy" className="font-semibold text-[#B5246F] underline">
-            Privacy Policy
-          </Link>{" "}
-          and{" "}
-          <Link href="/terms" className="font-semibold text-[#B5246F] underline">
-            Terms
-          </Link>
-          .
-        </p>
       </div>
 
       {/* Mobile input */}
