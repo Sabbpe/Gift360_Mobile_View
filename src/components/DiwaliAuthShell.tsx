@@ -180,11 +180,13 @@ export default function DiwaliAuthShell({ page, switchPrompt, children }: Props)
         <p className="mt-2 rounded-full bg-white/85 px-3 py-1 text-center text-[9px] font-medium text-[#4E4E4E] backdrop-blur">
           By continuing, you agree to our{" "}
           <Link href="/terms">
-            <button className="underline">Terms & Conditions</button>
-          </Link>{" "}
-          and{" "}
+            <button className="underline">Terms of Use</button>
+          </Link>{", "}
           <Link href="/privacy">
             <button className="underline">Privacy Policy</button>
+          </Link>{", and "}
+          <Link href="/delete-account">
+            <button className="underline">Account Deletion Policy</button>
           </Link>
         </p>
       </div>

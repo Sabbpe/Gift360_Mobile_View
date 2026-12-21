@@ -46,6 +46,7 @@ const OrderDetails = lazy(() => import("./pages/OrderDetails"));
 const Privacy = lazy(() => import("./pages/Privacy"));
 const SettingsPrivacy = lazy(() => import("./pages/SettingsPrivacy"));
 const Terms = lazy(() => import("./pages/Terms"));
+const Consent = lazy(() => import("./pages/Consent"));
 const Refund = lazy(() => import("./pages/Refund"));
 const DeleteAccount = lazy(() => import("./pages/DeleteAccount"));
 const Profile = lazy(() => import("./pages/Profile"));
@@ -69,7 +70,7 @@ const ONBOARDING_KEY = "g360_onboarding_v3";
 // One-time or sensitive pages we never send a user back to after login.
 const NO_RETURN_PREFIXES = [
   "/payment-result", "/reset-password", "/forgot-password",
-  "/onboarding", "/admin", "/delete-account",
+  "/onboarding", "/admin", "/delete-account", "/consent",
 ];
 
 function AppRoutes() {
@@ -163,6 +164,7 @@ function AppRoutes() {
       <Route path="/privacy" component={Privacy} />
       <Route path="/settings/privacy" component={SettingsPrivacy} />
       <Route path="/terms" component={Terms} />
+      <Route path="/consent" component={Consent} />
       <Route path="/refund" component={Refund} />
       <Route path="/delete-account" component={DeleteAccount} />
       <Route path="/profile" component={Profile} />
