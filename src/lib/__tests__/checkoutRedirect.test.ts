@@ -1,7 +1,7 @@
 import { afterEach, expect, it, vi } from "vitest";
 
 vi.mock("@/lib/valuedesignApi", () => ({
-  giftcardApiClient: { get: vi.fn() },
+  giftcardApiClient: { post: vi.fn() },
 }));
 
 import { giftcardApiClient } from "@/lib/valuedesignApi";
@@ -13,7 +13,7 @@ afterEach(() => {
 });
 
 it("opens the embedded checkout with the order number and signed token only", async () => {
-  vi.mocked(giftcardApiClient.get).mockResolvedValue({
+  vi.mocked(giftcardApiClient.post).mockResolvedValue({
     data: {
       orderNumber: "ORD-1",
       amount: 101.77,
@@ -26,7 +26,9 @@ it("opens the embedded checkout with the order number and signed token only", as
 
   await expect(openHostedCheckout("ORD-1")).resolves.toBe(true);
 
-  expect(giftcardApiClient.get).toHaveBeenCalledWith("/orders/ORD-1/checkout-token");
+  const apiBase = import.meta.env.VITE_GIFTCARD_API_URL || window.location.origin;
+  const sessionTokenUrl = new URL("/v1/checkout/session/token", apiBase).toString();
+  expect(giftcardApiClient.post).toHaveBeenCalledWith(sessionTokenUrl, { orderNumber: "ORD-1" });
   expect(open).toHaveBeenCalledTimes(1);
   const options = open.mock.calls[0][0] as Record<string, unknown>;
   expect(options.orderNumber).toBe("ORD-1");
@@ -37,7 +39,7 @@ it("opens the embedded checkout with the order number and signed token only", as
 });
 
 it("returns false when the checkout loader is not on the page", async () => {
-  vi.mocked(giftcardApiClient.get).mockResolvedValue({
+  vi.mocked(giftcardApiClient.post).mockResolvedValue({
     data: { orderNumber: "ORD-1", amount: 101.77, checkoutToken: "p.s", expiresAt: 1 },
   } as never);
 
@@ -45,7 +47,7 @@ it("returns false when the checkout loader is not on the page", async () => {
 });
 
 it("returns false when the token fetch fails so callers keep the old flow", async () => {
-  vi.mocked(giftcardApiClient.get).mockRejectedValue(new Error("network down"));
+  vi.mocked(giftcardApiClient.post).mockRejectedValue(new Error("network down"));
 
   await expect(openHostedCheckout("ORD-1")).resolves.toBe(false);
 });

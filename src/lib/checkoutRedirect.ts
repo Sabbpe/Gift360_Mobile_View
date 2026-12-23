@@ -43,8 +43,11 @@ export async function openHostedCheckout(
   handlers: HostedCheckoutHandlers = {},
 ): Promise<boolean> {
   try {
-    const { data } = await giftcardApiClient.get<CheckoutTokenResponse>(
-      `/orders/${orderNumber}/checkout-token`,
+    const apiBase = import.meta.env.VITE_GIFTCARD_API_URL || window.location.origin;
+    const sessionTokenUrl = new URL("/v1/checkout/session/token", apiBase).toString();
+    const { data } = await giftcardApiClient.post<CheckoutTokenResponse>(
+      sessionTokenUrl,
+      { orderNumber },
     );
     if (!data?.checkoutToken) return false;
 
