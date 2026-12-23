@@ -19,6 +19,29 @@ const TRIGGER_COOLDOWNS: Record<FeedbackTrigger, number> = {
   "voucher-fetched": 24 * 60 * 60_000,
   "payment-cancelled": 2 * 60 * 60_000,
 };
+
+// Post-success feedback is once only per user (browser), even if they close
+// the form without submitting. They can still open it manually from the
+// header feedback icon afterwards.
+const POST_PAYMENT_PROMPTED_KEY = "gift360_fb_post_payment_prompted";
+
+export function postPaymentPromptedKey(clientId?: string): string {
+  return `${POST_PAYMENT_PROMPTED_KEY}:${clientId || "guest"}`;
+}
+
+export function hasPromptedPostPaymentFeedback(clientId?: string): boolean {
+  try {
+    return localStorage.getItem(postPaymentPromptedKey(clientId)) === "true";
+  } catch {
+    return false;
+  }
+}
+
+export function markPostPaymentFeedbackPrompted(clientId?: string): void {
+  try {
+    localStorage.setItem(postPaymentPromptedKey(clientId), "true");
+  } catch { /* ignore */ }
+}
 // Never pop the form on pages where a survey would be noise.
 const BLOCKED_PATHS = [
   "/admin", "/onboarding", "/login", "/register",
@@ -66,8 +89,10 @@ export default function FeedbackOrchestrator() {
   // null = not yet known (status check pending); true/false once resolved.
   const [submitted, setSubmitted] = useState<boolean | null>(null);
   const prevUserClientIdRef = useRef<string | undefined>(user?.clientId);
+  const clientIdRef = useRef<string | undefined>(user?.clientId);
   const openRef = useRef(false);
   const submittedRef = useRef<boolean | null>(null);
+  clientIdRef.current = user?.clientId;
   openRef.current = open;
   submittedRef.current = submitted;
 
@@ -81,6 +106,16 @@ export default function FeedbackOrchestrator() {
       // Only prompt once the backend has confirmed this customer never submitted.
       if (submittedRef.current !== false) return;
       if (pathBlocked) return;
+      if (trigger === "voucher-fetched") {
+        // Post-success payment feedback: show ONLY ONCE per user ever (no
+        // repeat after 24h, no repeat on next login). Dismissing without
+        // submitting still uses up the one prompt; the form stays available
+        // manually from the header feedback icon.
+        if (hasPromptedPostPaymentFeedback(clientIdRef.current)) return;
+        markPostPaymentFeedbackPrompted(clientIdRef.current);
+        setOpen(true);
+        return;
+      }
       if (inCooldown(trigger)) return;
       stampTrigger(trigger);
       setOpen(true);
@@ -110,7 +145,8 @@ export default function FeedbackOrchestrator() {
     const fresh = prevUserClientIdRef.current !== user.clientId;
     prevUserClientIdRef.current = user.clientId;
     if (fresh) {
-      clearCooldown("voucher-fetched");
+      // Post-success feedback is a one-time prompt (see tryShow); only the
+      // payment-cancelled cooldown resets for a fresh login.
       clearCooldown("payment-cancelled");
       void refreshSubmitted(user.clientId);
     } else if (submittedRef.current === null) {
@@ -122,8 +158,12 @@ export default function FeedbackOrchestrator() {
   // Event entry point for voucher-fetched / payment-cancelled.
   useEffect(() => {
     const onPrompt = (e: Event) => {
-      const trigger = (e as CustomEvent<FeedbackTrigger>).detail;
-      tryShow(trigger);
+      // promptFeedback() dispatches detail { trigger }; also accept a bare string.
+      const detail = (e as CustomEvent<FeedbackTrigger | { trigger?: FeedbackTrigger }>).detail;
+      const trigger = typeof detail === "string" ? detail : detail?.trigger;
+      if (trigger === "voucher-fetched" || trigger === "payment-cancelled") {
+        tryShow(trigger);
+      }
     };
     window.addEventListener("feedback:prompt", onPrompt);
     return () => window.removeEventListener("feedback:prompt", onPrompt);
