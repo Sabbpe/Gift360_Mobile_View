@@ -1,5 +1,5 @@
 import { ChevronRight, CreditCard, Landmark, Wallet, X } from "lucide-react";
-import { computeMethodFee } from "@/hooks/usePaymentMethodFees";
+import { computeMethodFee, computePayableWithFee } from "@/hooks/usePaymentMethodFees";
 import type { PaymentMethodFee } from "@/api/brandsApi";
 
 interface CardTypeSheetProps {
@@ -79,11 +79,11 @@ export default function CardTypeSheet({
                     {method.label}
                   </span>
                   <span className="block text-[10px] font-semibold text-gray-500">
-                    Fee {money(fee)}
+                    Fee {money(fee)} + GST
                   </span>
                 </span>
                 <span className="flex items-center gap-1 text-[12px] font-extrabold text-[#5B2B99]">
-                  {money(Math.round((cashAmount + fee) * 100) / 100)}
+                  {money(computePayableWithFee(cashAmount, fee))}
                   <ChevronRight className="h-4 w-4 text-[#7C3AED]" />
                 </span>
               </button>

@@ -8,7 +8,7 @@ import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } fr
 import { ChevronRight, CreditCard, Loader2, QrCode, Smartphone, X } from "lucide-react";
 import { useUpiIntentPayment } from "@/hooks/useUpiIntentPayment";
 import { useInstalledUpiApps } from "@/hooks/useInstalledUpiApps";
-import { computeMethodFee } from "@/hooks/usePaymentMethodFees";
+import { computeMethodFee, computePayableWithFee } from "@/hooks/usePaymentMethodFees";
 import type { PaymentMethodFee } from "@/api/brandsApi";
 import { IOS_UPI_APPS, type IosUpiApp } from "@/lib/iosUpiApps";
 import { isIOS, launchUrl, resolveUpiUrl } from "@/lib/upiIntent";
@@ -301,7 +301,7 @@ export default function PayUsingSheet({
   };
 
   const total = (fee: number | null) =>
-    fee == null ? null : money(Math.round((cashAmount + fee) * 100) / 100);
+    fee == null ? null : money(computePayableWithFee(cashAmount, fee));
 
   return (
     <>
@@ -337,8 +337,8 @@ export default function PayUsingSheet({
             </h2>
             <p className="mt-1 text-[11px] font-medium text-white/85">
               {onPrefer
-                ? <>Choose now. After OTP verification, payment starts automatically for{" "}
-                    <CanvasText value={money(cashAmount)} /> plus the method fee.</>
+            ? <>Choose now. After OTP verification, payment starts automatically for{" "}
+              <CanvasText value={money(cashAmount)} /> plus the method fee and GST.</>
                 : locked ? `Order ${orderNumber}` : `Platform fee is added per method. Order ${orderNumber}`}
             </p>
           </div>
@@ -357,7 +357,7 @@ export default function PayUsingSheet({
                 <p className="text-[12px] font-bold uppercase tracking-wide text-[#6B7280]">{locked ? "UPI" : "UPI apps"}</p>
                 {upiFee != null && (
                   <p className="text-[11px] font-semibold text-[#7C3AED]">
-                    UPI fee <CanvasText value={money(upiFee)} />
+                    UPI fee <CanvasText value={money(upiFee)} /> + GST
                   </p>
                 )}
               </div>
@@ -474,7 +474,7 @@ export default function PayUsingSheet({
                           {method.label}
                         </span>
                         <span className="block text-[10px] font-semibold text-gray-500">
-                          Fee <CanvasText value={money(fee)} />
+                          Fee <CanvasText value={money(fee)} /> + GST
                         </span>
                       </span>
                       <span className="text-right text-[12px] font-extrabold text-[#5B2B99]">

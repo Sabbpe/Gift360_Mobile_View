@@ -1,5 +1,5 @@
 import { cn } from "@/lib/utils";
-import { computeMethodFee } from "@/hooks/usePaymentMethodFees";
+import { computeMethodFee, computePayableWithFee } from "@/hooks/usePaymentMethodFees";
 import type { PaymentMethodFee } from "@/api/brandsApi";
 
 const SUBTEXT: Record<string, string> = {
@@ -10,7 +10,7 @@ const SUBTEXT: Record<string, string> = {
 };
 
 const feeLabel = (m: PaymentMethodFee) =>
-  m.feeType === "FLAT" ? `₹${m.feeValue} flat fee` : `${m.feeValue}% fee`;
+  m.feeType === "FLAT" ? `₹${m.feeValue} flat fee + GST` : `${m.feeValue}% fee + GST`;
 
 interface Props {
   methods: PaymentMethodFee[];
@@ -82,9 +82,9 @@ export function PaymentMethodSelector({ methods, value, onChange, cashAmount, di
       })}
       {showTotal && (
         <div className="flex items-center justify-between px-1 pt-1">
-          <span className="text-sm font-semibold cart-text-primary">Total to pay</span>
+          <span className="text-sm font-semibold cart-text-primary">Total to pay (incl. GST)</span>
           <span className="text-lg font-extrabold text-[var(--cart-primary)]">
-            ₹{(Math.round(cashAmount * 100) / 100 + (fees[Math.max(0, methods.findIndex((m) => m.code === value))] ?? 0)).toFixed(2)}
+            ₹{computePayableWithFee(cashAmount, fees[Math.max(0, methods.findIndex((m) => m.code === value))] ?? 0).toFixed(2)}
           </span>
         </div>
       )}

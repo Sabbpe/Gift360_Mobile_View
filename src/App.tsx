@@ -5,7 +5,6 @@ import { CardPaymentReturn, RecoveredCardPanel } from "@/components/CardPaymentS
 import type { CardPaymentSnapshot, RecoveredCard } from "@/lib/cardPaymentReturn";
 import { Toaster } from "./components/ui/toaster";
 import CheckoutGateDialog from "./components/CheckoutGateDialog";
-import ConsentNoticeStep from "./components/ConsentNoticeStep";
 import { TooltipProvider } from "./components/ui/tooltip";
 import { ThemeProvider } from "./contexts/SimpleTheme";
 import { GuideProvider } from "./contexts/GuideContext";
@@ -240,7 +239,6 @@ export default function App() {
                   </Suspense>
                   <Toaster />
                   <CheckoutGateDialog />
-                  <ConsentNoticeStep />
                   <GlobalSupportChat />
                   <FeedbackOrchestrator />
                   <TamperedOrderGuard />
