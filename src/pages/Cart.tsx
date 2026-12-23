@@ -22,6 +22,7 @@ import PayUsingSheet, { preferenceLabel, type PaymentPreference, type ValidatedP
 import { inlineCardCheckoutUrl } from "@/components/InlineCardCheckout";
 import PayUsingField, { payMethodSubtext } from "@/components/PayUsingField";
 import { trackEvent } from "@/lib/analytics";
+import { redirectToCheckout } from "@/lib/checkoutRedirect";
 import { useBackendPaymentInitiation } from "@/hooks/useBackendPaymentInitiation";
 import { useFetchWallet } from "@/hooks/useFetchWallet";
 import { useStoredSuperCoinBalance } from "@/hooks/useStoredSuperCoinBalance";
@@ -1833,40 +1834,53 @@ const scBalance = useStoredSuperCoinBalance(user?.clientId, user?.mobile);
           walletAmount: paymentBreakdown.walletDeduction,
           walletUsed: useWalletBalance,
         },
-      {
-        onSuccess: (validationResponse) => {
-          console.log("âœ… Validation response:", validationResponse);
+    {
+      onSuccess: async (validationResponse) => {
+        console.log("✅ Validation response:", validationResponse);
 
-          if (isOrderTamperingSignal(validationResponse)) {
-            void cancelSuperCoinHoldIfNeeded(orderNumber);
-            lockTamperedCheckout(orderNumber);
-            return;
-          }
+        if (isOrderTamperingSignal(validationResponse)) {
+          void cancelSuperCoinHoldIfNeeded(orderNumber);
+          lockTamperedCheckout(orderNumber);
+          return;
+        }
 
-          if (!validationResponse.valid || (preference && !superCoinHoldContextRef.current)) {
-            void cancelSuperCoinHoldIfNeeded(orderNumber);
-            setPaymentSheetOpen(false);
-            toast({
-              title: "Validation Failed",
-              description: validationResponse.message,
-              variant: "destructive",
-            });
-            return;
-          }
+        if (!validationResponse.valid || (preference && !superCoinHoldContextRef.current)) {
+          void cancelSuperCoinHoldIfNeeded(orderNumber);
+          setPaymentSheetOpen(false);
+          toast({
+            title: "Validation Failed",
+            description: validationResponse.message,
+            variant: "destructive",
+          });
+          return;
+        }
 
-          console.log(
-            "ðŸ’³ Payment required. Amount:",
-            validationResponse.amountToPay
+        console.log(
+          "💳 Payment required. Amount:",
+          validationResponse.amountToPay
+        );
+        // Cash-only orders go to the hosted checkout; the backend signs the
+        // payable (cash + fee + GST) in the token. SuperCoin/mixed flows keep
+        // the in-app sheet (the hold must stay attached to the payment).
+        if (!preference && paymentBreakdown.superCoinDeduction <= 0) {
+          const redirected = await redirectToCheckout(
+            orderNumber,
+            validationResponse.amountToPay,
           );
-          // Proceed to payment without storing snapshot
-          // Post-payment pages fetch fresh data from backend
-          if (gateway === "choose") {
+          if (redirected) {
             setPaymentSheetOpen(false);
-            setPayUsingOrder({ orderNumber, preference });
             return;
           }
-          startBackendPayment(orderNumber);
-        },
+        }
+        // Proceed to payment without storing snapshot
+        // Post-payment pages fetch fresh data from backend
+        if (gateway === "choose") {
+          setPaymentSheetOpen(false);
+          setPayUsingOrder({ orderNumber, preference });
+          return;
+        }
+        startBackendPayment(orderNumber);
+      },
         onError: (error) => {
           void cancelSuperCoinHoldIfNeeded(orderNumber);
           setPaymentSheetOpen(false);

@@ -14,6 +14,7 @@ import { useBackendPaymentInitiation } from "@/hooks/useBackendPaymentInitiation
 import { useValidateOrder } from "@/hooks/useValidateOrder";
 import { usePaymentMethodFees } from "@/hooks/usePaymentMethodFees";
 import { useLocation } from "wouter";
+import { redirectToCheckout } from "@/lib/checkoutRedirect";
 import { CONVERT_COINS_PATH, isScOnlyBrand } from "@/lib/scOnlyBrands";
 
 
@@ -297,11 +298,19 @@ const validateOrder = (orderNumber: string, totalAmount: number, choice: "EASEBU
           return;
         }
         console.log("Payment required. Amount:", validationResponse.amountToPay);
+        // Cash orders go to the hosted checkout; the backend signs the payable
+        // (cash + fee + GST) in the token. Fall back to the in-app flow if the
+        // token could not be fetched.
+        const amountHint = validationResponse.amountToPay || totalAmount;
         if (choice === "CHOOSE") {
-          setPayUsingOrder(orderNumber);
+          void redirectToCheckout(orderNumber, amountHint).then((redirected) => {
+            if (!redirected) setPayUsingOrder(orderNumber);
+          });
           return;
         }
-        initiateBackendPaymentNow(orderNumber);
+        void redirectToCheckout(orderNumber, amountHint).then((redirected) => {
+          if (!redirected) initiateBackendPaymentNow(orderNumber);
+        });
       },
       onError: (error: any) => {
         console.error("Validation error:", error);

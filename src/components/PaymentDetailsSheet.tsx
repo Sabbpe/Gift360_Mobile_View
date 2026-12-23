@@ -11,6 +11,7 @@ import { useCreateOrder } from "@/hooks/useCreateOrder";
 import { useValidateOrder } from "@/hooks/useValidateOrder";
 import { useBackendPaymentInitiation } from "@/hooks/useBackendPaymentInitiation";
 import { usePaymentMethodFees, computeMethodFee, computePayableWithFee, computePlatformFeeGst } from "@/hooks/usePaymentMethodFees";
+import { redirectToCheckout } from "@/lib/checkoutRedirect";
 import PayUsingSheet, { preferenceLabel, type PaymentPreference, type ValidatedPayment } from "@/components/PayUsingSheet";
 import { inlineCardCheckoutUrl } from "@/components/InlineCardCheckout";
 import PayUsingField, { payMethodSubtext } from "@/components/PayUsingField";
@@ -739,13 +740,21 @@ const scBalance = useStoredSuperCoinBalance(user?.clientId, user?.mobile);
         return;
       }
 
-      if (choice === 'CHOOSE') {
-        setPaymentFlowOpen(false);
-        setIsProcessing(false);
-        setPayUsingOrder({ orderNumber, preference });
-        return;
-      }
-      startBackendPayment(orderNumber);
+        // Cash-only orders go to the hosted checkout; the backend signs the
+        // payable (cash + fee + GST) in the token. SuperCoin / coins flows keep
+        // the in-app sheet so the hold stays attached to the payment.
+        if (choice !== "COINS" && superCoinDeduction <= 0 && !preference) {
+          const redirected = await redirectToCheckout(orderNumber, displayTotal);
+          if (redirected) return;
+        }
+
+        if (choice === 'CHOOSE') {
+          setPaymentFlowOpen(false);
+          setIsProcessing(false);
+          setPayUsingOrder({ orderNumber, preference });
+          return;
+        }
+        startBackendPayment(orderNumber);
     } catch (error: any) {
       void unholdSuperCoin();
       setPaymentFlowOpen(false);
