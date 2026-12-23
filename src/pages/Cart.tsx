@@ -2706,7 +2706,6 @@ const scBalance = useStoredSuperCoinBalance(user?.clientId, user?.mobile);
           </div>
         )}
       </div>
-                  </div>
 
                   <div className="border-t border-black/5 pt-3">
                     <div className="flex items-end justify-between">
