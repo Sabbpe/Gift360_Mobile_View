@@ -5,6 +5,8 @@ interface ImportMetaEnv {
   readonly VITE_TURNSTILE_SITE_KEY?: string;
   /** UPI intent status-poll interval in ms (default 2000, min 500). */
   readonly VITE_UPI_POLL_INTERVAL_MS?: string;
+  /** Hosted checkout base URL (default https://checkoutuat.sabbpe.com). */
+  readonly VITE_CHECKOUT_URL?: string;
 }
 
 declare module "*.png" { const src: string; export default src; }
