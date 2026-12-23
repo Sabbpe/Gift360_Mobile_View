@@ -22,7 +22,7 @@ import PayUsingSheet, { preferenceLabel, type PaymentPreference, type ValidatedP
 import { inlineCardCheckoutUrl } from "@/components/InlineCardCheckout";
 import PayUsingField, { payMethodSubtext } from "@/components/PayUsingField";
 import { trackEvent } from "@/lib/analytics";
-import { redirectToCheckout } from "@/lib/checkoutRedirect";
+import { openHostedCheckout, defaultCheckoutHandlers } from "@/lib/checkoutRedirect";
 import { useBackendPaymentInitiation } from "@/hooks/useBackendPaymentInitiation";
 import { useFetchWallet } from "@/hooks/useFetchWallet";
 import { useStoredSuperCoinBalance } from "@/hooks/useStoredSuperCoinBalance";
@@ -1779,12 +1779,14 @@ const scBalance = useStoredSuperCoinBalance(user?.clientId, user?.mobile);
       void handlePayNow("choose");
       return;
     }
-    if (mixedPayment) {
-      onPayUsingPressed();
-      return;
-    }
-    setPayOpen(true);
-  };
+  if (mixedPayment) {
+    onPayUsingPressed();
+    return;
+  }
+  // Skip the "You pay" sheet: cash orders go straight to the embedded
+  // hosted checkout (handlePayNow → order + token → SabbPeCheckout.open).
+  void handlePayNow("choose");
+};
 
   const onPayUsingPressed = () => {
     if (tamperedOrderNumber !== null) return;
@@ -1863,11 +1865,8 @@ const scBalance = useStoredSuperCoinBalance(user?.clientId, user?.mobile);
         // payable (cash + fee + GST) in the token. SuperCoin/mixed flows keep
         // the in-app sheet (the hold must stay attached to the payment).
         if (!preference && paymentBreakdown.superCoinDeduction <= 0) {
-          const redirected = await redirectToCheckout(
-            orderNumber,
-            validationResponse.amountToPay,
-          );
-          if (redirected) {
+          const opened = await openHostedCheckout(orderNumber, defaultCheckoutHandlers(toast));
+          if (opened) {
             setPaymentSheetOpen(false);
             return;
           }

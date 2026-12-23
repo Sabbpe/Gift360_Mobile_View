@@ -21,7 +21,7 @@ import {
 import { Minus, Plus, Sparkles, Clock, Wallet, ArrowLeft, ShoppingBag } from "lucide-react";
 import { fetchPlatformFeeConfig } from "@/api/brandsApi";
 import { usePaymentMethodFees, computeMethodFee, computePayableWithFee, computePlatformFeeGst } from "@/hooks/usePaymentMethodFees";
-import { redirectToCheckout } from "@/lib/checkoutRedirect";
+import { openHostedCheckout, defaultCheckoutHandlers } from "@/lib/checkoutRedirect";
 import { useSuperCoinEarnEstimate } from "@/hooks/useSuperCoinEarnEstimate";
 
 import { trackEvent } from "@/lib/analytics";
@@ -760,8 +760,8 @@ export default function OrderCheckout() {
       // Cash-only retry: go to the hosted checkout; the backend signs the
       // payable (cash + fee + GST) in the token. SuperCoin flows stay in-app.
       if (superCoinDeduction <= 0) {
-        const redirected = await redirectToCheckout(orderNumber, uiTotalToPay);
-        if (redirected) {
+        const opened = await openHostedCheckout(orderNumber, defaultCheckoutHandlers(toast));
+        if (opened) {
           setIsRetryingPayment(false);
           setPaymentSheetOpen(false);
           return;
