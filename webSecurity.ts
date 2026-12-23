@@ -30,6 +30,7 @@ function policy(uat: boolean, styles: Set<string>) {
     : "https://gvauthprod.sabbpe.com https://vdspbckprod.sabbpe.com https://pymnts.sabbpe.com https://notifications.sabbpe.com";
   const atom = uat ? "https://pgtest.atomtech.in" : "https://psa.atomtech.in";
   const payments = uat ? "https://testpay.easebuzz.in" : "https://pay.easebuzz.in https://hyd-pay.easebuzz.in";
+  const checkout = uat ? "https://checkoutuat.sabbpe.com" : "https://checkout.sabbpe.com";
   return [
     "default-src 'self'", "base-uri 'self'", "object-src 'none'", "form-action 'self'",
     "media-src 'self' blob: data:", "worker-src 'self' blob:",
@@ -40,9 +41,9 @@ function policy(uat: boolean, styles: Set<string>) {
           " https://static-uat.woohoo.in https://athena-test-customer-assets.s3.ap-south-1.amazonaws.com"
         : " https://vdspbckprod.sabbpe.com"),
     "style-src 'self' https://fonts.googleapis.com " + [...styles].sort().join(" "),
-    "script-src 'self' https://www.clarity.ms https://scripts.clarity.ms https://cdnjs.cloudflare.com https://www.googletagmanager.com https://www.google-analytics.com https://challenges.cloudflare.com https://ebz-static.s3.ap-south-1.amazonaws.com/easecheckout/easebuzz-checkout.js " + atom,
-    "frame-src 'self' https://www.youtube.com https://www.youtube-nocookie.com https://paynetz.atomtech.in https://challenges.cloudflare.com " + payments + " " + atom,
-    "connect-src 'self' blob: https://*.clarity.ms https://www.google-analytics.com https://region1.google-analytics.com https://www.googletagmanager.com https://paynetz.atomtech.in https://api.postalpincode.in https://nominatim.openstreetmap.org https://ipapi.co https://flipkartsupercoin.woohoo.in https://at.valuedesign.co.in https://cards.vdwebapi.com https://*.amazonaws.com https://challenges.cloudflare.com " + api + " " + payments + " " + atom,
+    "script-src 'self' https://www.clarity.ms https://scripts.clarity.ms https://cdnjs.cloudflare.com https://www.googletagmanager.com https://www.google-analytics.com https://challenges.cloudflare.com https://ebz-static.s3.ap-south-1.amazonaws.com/easecheckout/easebuzz-checkout.js " + atom + " " + checkout,
+    "frame-src 'self' https://www.youtube.com https://www.youtube-nocookie.com https://paynetz.atomtech.in https://challenges.cloudflare.com " + payments + " " + atom + " " + checkout,
+    "connect-src 'self' blob: https://*.clarity.ms https://www.google-analytics.com https://region1.google-analytics.com https://www.googletagmanager.com https://paynetz.atomtech.in https://api.postalpincode.in https://nominatim.openstreetmap.org https://ipapi.co https://flipkartsupercoin.woohoo.in https://at.valuedesign.co.in https://cards.vdwebapi.com https://*.amazonaws.com https://challenges.cloudflare.com " + api + " " + payments + " " + atom + " " + checkout,
   ].join("; ");
 }
 
