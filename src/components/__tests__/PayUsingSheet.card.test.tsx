@@ -7,6 +7,11 @@ import { redirectCardPayment } from "@/lib/cardPaymentReturn";
 
 vi.mock("@/api/orderApi", () => ({ fetchOrderDetails: vi.fn() }));
 vi.mock("@/lib/cardPaymentReturn", () => ({ redirectCardPayment: vi.fn() }));
+// CanvasText intentionally keeps visible payment amounts out of DOM text.
+// JSDOM has no canvas implementation, so model its rendered output as hidden.
+vi.mock("@/components/CanvasText", () => ({
+  default: ({ value }: { value: string }) => <span aria-hidden="true">{value}</span>,
+}));
 
 vi.mock("@/hooks/useUpiIntentPayment", () => ({
   useUpiIntentPayment: () => ({ phase: "idle", stop: () => {} }),

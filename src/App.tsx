@@ -40,7 +40,6 @@ const PaymentResult = lazy(() => import("./pages/PaymentResult"));
 const Orders = lazy(() => import("./pages/Orders"));
 const MyOrders = lazy(() => import("./pages/MyOrders"));
 const OrderCheckout = lazy(() => import("./pages/OrderCheckout"));
-const CheckoutDesign = lazy(() => import("./pages/CheckoutDesign"));
 const OrderDetails = lazy(() => import("./pages/OrderDetails"));
 const Privacy = lazy(() => import("./pages/Privacy"));
 const Terms = lazy(() => import("./pages/Terms"));
@@ -68,7 +67,7 @@ const ONBOARDING_KEY = "g360_onboarding_v3";
 // One-time or sensitive pages we never send a user back to after login.
 const NO_RETURN_PREFIXES = [
   "/payment-result", "/reset-password", "/forgot-password",
-  "/onboarding", "/admin", "/delete-account", "/checkout", "/consent",
+  "/onboarding", "/admin", "/delete-account", "/consent",
 ];
 
 function AppRoutes() {
@@ -144,7 +143,7 @@ function AppRoutes() {
       <Route path="/offers" component={market !== "IN" ? Brands : Offers} />
       <Route path="/voucher/:id" component={market !== "IN" ? Brands : VoucherDetails} />
       <Route path="/cart" component={Cart} />
-      <Route path="/checkout" component={CheckoutDesign} />
+
       <Route path="/payment-result">
         <CardPaymentReturn fallback={<PaymentResult onCardReturn={card => {
           setRecoveredCard(card);
@@ -205,7 +204,7 @@ function AppRoutes() {
 }
 
 // Support chat (Shebby) on every page except where it would get in the way.
-const NO_SUPPORT_CHAT_PREFIXES = ["/admin", "/onboarding", "/login", "/register", "/forgot-password", "/reset-password", "/checkout"];
+const NO_SUPPORT_CHAT_PREFIXES = ["/admin", "/onboarding", "/login", "/register", "/forgot-password", "/reset-password"];
 
 function GlobalSupportChat() {
   const [location] = useLocation();
