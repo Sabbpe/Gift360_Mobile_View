@@ -20,7 +20,7 @@ import {
 } from "@/components/ui/alert-dialog";
 import { Minus, Plus, Sparkles, Clock, Wallet, ArrowLeft, ShoppingBag } from "lucide-react";
 import { fetchPlatformFeeConfig } from "@/api/brandsApi";
-import { usePaymentMethodFees, computeMethodFee } from "@/hooks/usePaymentMethodFees";
+import { usePaymentMethodFees, computeMethodFee, computePayableWithFee, computePlatformFeeGst } from "@/hooks/usePaymentMethodFees";
 import { useSuperCoinEarnEstimate } from "@/hooks/useSuperCoinEarnEstimate";
 
 import { trackEvent } from "@/lib/analytics";
@@ -520,7 +520,9 @@ export default function OrderCheckout() {
         )
       : 0;
 
-  const finalPayable = cashBeforeFee + PLATFORM_FEE;
+  // Cash + platform fee + 18% GST on the fee (backend authoritative).
+  const finalPayable = computePayableWithFee(cashBeforeFee, PLATFORM_FEE);
+  const platformFeeGst = computePlatformFeeGst(PLATFORM_FEE);
   const uiTotalToPay = Number(finalPayable.toFixed(2));
   // SuperCoins earned: computed by the backend with the same rule it credits by
   // (per-brand earn percent, else the global rate) on the cash paid, never on the fee.
@@ -1187,14 +1189,20 @@ export default function OrderCheckout() {
 
                     <Separator />
 
-                    {PLATFORM_FEE > 0 && (
-                      <div className="flex items-center justify-between">
-                        <span className="text-sm sm:text-base cart-text-secondary">
-                          Platform Fee{useMethodFee && activePaymentMethod ? ` (${activePaymentMethod.label})` : ""}
-                        </span>
-                        <span className="font-medium text-sm sm:text-base cart-text-primary">₹{PLATFORM_FEE.toFixed(2)}</span>
-                      </div>
-                    )}
+        {PLATFORM_FEE > 0 && (
+          <div className="flex items-center justify-between">
+            <span className="text-sm sm:text-base cart-text-secondary">
+              Platform Fee{useMethodFee && activePaymentMethod ? ` (${activePaymentMethod.label})` : ""}
+            </span>
+            <span className="font-medium text-sm sm:text-base cart-text-primary">₹{PLATFORM_FEE.toFixed(2)}</span>
+          </div>
+        )}
+        {PLATFORM_FEE > 0 && (
+          <div className="flex items-center justify-between">
+            <span className="text-sm sm:text-base cart-text-secondary">GST @18% on platform fee</span>
+            <span className="font-medium text-sm sm:text-base cart-text-primary">₹{platformFeeGst.toFixed(2)}</span>
+          </div>
+        )}
 
                     <div className="flex items-center justify-between">
                         <span className="text-base sm:text-lg font-bold cart-text-primary">Pay Now</span>

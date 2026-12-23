@@ -48,3 +48,19 @@ export const computeMethodFee = (method: PaymentMethodFee | undefined, cashAmoun
       : Math.floor((cashAmount * 100 * method.feeValue) / 100 + 0.5 + 1e-9);
   return paise / 100;
 };
+
+/** GST on the platform fee (India): the fee is GST-exclusive, 18% is added on top. */
+export const PLATFORM_FEE_GST_RATE = 0.18;
+
+/** GST on the platform fee, rounded half-up to the paisa (matches backend PlatformFeeGst.totalGst). */
+export const computePlatformFeeGst = (fee: number): number => {
+  if (!(fee > 0)) return 0;
+  return Math.round(fee * PLATFORM_FEE_GST_RATE * 100) / 100;
+};
+
+/** Total payable: cash + platform fee + 18% GST on the fee (the backend is authoritative). */
+export const computePayableWithFee = (cashAmount: number, fee: number): number => {
+  const cash = Math.max(0, Math.round(cashAmount * 100) / 100);
+  const safeFee = fee > 0 ? fee : 0;
+  return Math.round((cash + safeFee + computePlatformFeeGst(safeFee)) * 100) / 100;
+};

@@ -56,7 +56,8 @@ it.each([
   fireEvent.change(cvv, { target: { value: "0a71" } });
   expect(cvv.value).toBe("071");
   expect(start).not.toHaveBeenCalled();
-  fireEvent.click(screen.getByRole("button", { name: `Pay ₹${(100 + feeValue).toFixed(2)}` }));
+  const gst = Math.round(feeValue * 0.18 * 100) / 100;
+  fireEvent.click(screen.getByRole("button", { name: `Pay ₹${(100 + feeValue + gst).toFixed(2)}` }));
   expect(screen.queryByTitle("Secure card details")).toBeNull();
   expect(start).toHaveBeenCalledExactlyOnceWith(code, expect.any(Function));
   expect(openTab).not.toHaveBeenCalled();

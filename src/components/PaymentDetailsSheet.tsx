@@ -10,7 +10,7 @@ import { useToast } from "@/hooks/use-toast";
 import { useCreateOrder } from "@/hooks/useCreateOrder";
 import { useValidateOrder } from "@/hooks/useValidateOrder";
 import { useBackendPaymentInitiation } from "@/hooks/useBackendPaymentInitiation";
-import { usePaymentMethodFees, computeMethodFee } from "@/hooks/usePaymentMethodFees";
+import { usePaymentMethodFees, computeMethodFee, computePayableWithFee, computePlatformFeeGst } from "@/hooks/usePaymentMethodFees";
 import PayUsingSheet, { preferenceLabel, type PaymentPreference, type ValidatedPayment } from "@/components/PayUsingSheet";
 import { inlineCardCheckoutUrl } from "@/components/InlineCardCheckout";
 import PayUsingField, { payMethodSubtext } from "@/components/PayUsingField";
@@ -377,7 +377,8 @@ const scBalance = useStoredSuperCoinBalance(user?.clientId, user?.mobile);
   const displayFee = useMethodFee
     ? computeMethodFee(activePaymentMethod, displayCash)
     : Number(Math.min(subtotal * FEE_PERCENT, FEE_MAX).toFixed(2));
-  const displayTotal = Number((displayCash + displayFee).toFixed(2));
+  const displayFeeGst = computePlatformFeeGst(displayFee);
+  const displayTotal = computePayableWithFee(displayCash, displayFee);
   // 100%-share brand and the coins chosen cover the whole price: offer a
   // coins-only purchase instead of the (then disabled) "Pay ₹0.00" button.
   // Coins for the whole voucher at the brand's own multiplier (what the server also computes).
@@ -1757,6 +1758,14 @@ const scBalance = useStoredSuperCoinBalance(user?.clientId, user?.mobile);
                         ₹{displayFee.toFixed(2)}
                       </span>
                     </div>
+                    {displayFee > 0 && (
+                      <div className="flex items-center justify-between">
+                        <span className="text-[#6B7280]">GST @18% on platform fee</span>
+                        <span className="font-medium tabular-nums text-[#111827]">
+                          ₹{displayFeeGst.toFixed(2)}
+                        </span>
+                      </div>
+                    )}
                   </div>
 
                   <PayUsingField
@@ -1924,6 +1933,14 @@ const scBalance = useStoredSuperCoinBalance(user?.clientId, user?.mobile);
                         ₹{displayFee.toFixed(2)}
                       </span>
                     </div>
+                    {displayFee > 0 && (
+                      <div className="flex items-center justify-between">
+                        <span className="text-[#6B7280]">GST @18% on platform fee</span>
+                        <span className="font-medium tabular-nums text-[#111827]">
+                          ₹{displayFeeGst.toFixed(2)}
+                        </span>
+                      </div>
+                    )}
                   </div>
 
                   {fullCoinPay ? (

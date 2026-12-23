@@ -16,7 +16,7 @@ import { Input } from "@/components/ui/input";
 import { Minus, Plus, Trash2, ShoppingBag, Ticket, CreditCard, CalendarDays, Loader2, Sparkles, Check, Clock } from "lucide-react";
 import { useExternalScript } from "@/hooks/useExternalScript";
 import { fetchPlatformFeeConfig } from "@/api/brandsApi";
-import { usePaymentMethodFees, computeMethodFee } from "@/hooks/usePaymentMethodFees";
+import { usePaymentMethodFees, computeMethodFee, computePayableWithFee, computePlatformFeeGst } from "@/hooks/usePaymentMethodFees";
 import { useSuperCoinEarnEstimate } from "@/hooks/useSuperCoinEarnEstimate";
 import PayUsingSheet, { preferenceLabel, type PaymentPreference, type ValidatedPayment } from "@/components/PayUsingSheet";
 import { inlineCardCheckoutUrl } from "@/components/InlineCardCheckout";
@@ -1375,8 +1375,8 @@ const scBalance = useStoredSuperCoinBalance(user?.clientId, user?.mobile);
     ? computeMethodFee(activePaymentMethod, cashBeforeFee)
     : Number(Math.min(subtotal * FEE_PERCENT, FEE_MAX).toFixed(2));
 
-  // Final amount after coupon-adjusted amount, wallet deduction, and SuperCoin deduction
-  const finalPayable = cashBeforeFee + PLATFORM_FEE;
+  // Final amount: cash + platform fee + 18% GST on the fee.
+  const finalPayable = computePayableWithFee(cashBeforeFee, PLATFORM_FEE);
   const uiTotalToPay = Number(finalPayable.toFixed(2));
   // SuperCoins earned: computed by the backend with the same rule it credits by
   // (per-brand earn percent, else the global rate) on the cash paid, never on the fee.
@@ -1429,7 +1429,8 @@ const scBalance = useStoredSuperCoinBalance(user?.clientId, user?.mobile);
   const displayFee = useMethodFee
     ? computeMethodFee(activePaymentMethod, displayCash)
     : Number(Math.min(subtotal * FEE_PERCENT, FEE_MAX).toFixed(2));
-  const displayTotal = Number((displayCash + displayFee).toFixed(2));
+  const displayFeeGst = computePlatformFeeGst(displayFee);
+  const displayTotal = computePayableWithFee(displayCash, displayFee);
   const redeemLabel = inSuperCoinMode && !allItemsSuperCoinExcluded ? "SuperCoins to redeem" : "Cashback points to redeem";
   const earnEstimate = useSuperCoinEarnEstimate(
     cartItems.map((i) => ({ brandId: i.brandId, lineTotal: i.lineTotal })),
@@ -2678,12 +2679,19 @@ const scBalance = useStoredSuperCoinBalance(user?.clientId, user?.mobile);
                       <span>{redeemLabel}</span>
                       <span className="font-medium tabular-nums">-₹{displayRedeem.toFixed(2)}</span>
                     </div>
-                    <div className="flex items-center justify-between">
-                      <span className="cart-text-secondary">
-                        Platform fee{useMethodFee && activePaymentMethod && displayCash > 0 ? ` · ${activePaymentMethod.label}` : ""}
-                      </span>
-                      <span className="font-medium cart-text-primary tabular-nums">₹{displayFee.toFixed(2)}</span>
-                    </div>
+        <div className="flex items-center justify-between">
+          <span className="cart-text-secondary">
+            Platform fee{useMethodFee && activePaymentMethod && displayCash > 0 ? ` (${activePaymentMethod.label})` : ""}
+          </span>
+          <span className="font-medium cart-text-primary tabular-nums">₹{displayFee.toFixed(2)}</span>
+        </div>
+        {displayFee > 0 && (
+          <div className="flex items-center justify-between">
+            <span className="cart-text-secondary">GST @18% on platform fee</span>
+            <span className="font-medium cart-text-primary tabular-nums">₹{displayFeeGst.toFixed(2)}</span>
+          </div>
+        )}
+      </div>
                   </div>
 
                   <div className="border-t border-black/5 pt-3">
