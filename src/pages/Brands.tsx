@@ -5,7 +5,7 @@ import { isAxiosError } from "axios";
 import { saveGccSitDraft } from "@/components/GccSitCart";
 import { brandApi } from "@/lib/valuedesignApi";
 import { useAuthContext } from "@/contexts/AuthContext";
-import { catalogueMarkets, isCatalogueMarket, setCatalogueMarket, useCatalogueMarket, type GccMarket } from "@/lib/catalogueMarket";
+import { catalogueMarkets, useCatalogueMarket, type GccMarket } from "@/lib/catalogueMarket";
 import Header from "@/components/Header";
 import Footer from "@/components/Footer";
 import { Input } from "@/components/ui/input";
@@ -381,16 +381,7 @@ function RegionalCatalogue({ market }: { market: GccMarket }) {
     <div className="min-h-screen bg-[#f3f5f9] pb-20 lg:pb-0">
       <Header />
       <main className="mx-auto grid max-w-5xl gap-4 px-4 py-6">
-        <div className="flex flex-wrap items-center justify-between gap-2">
-          <h1 className="text-xl font-semibold">{label} gift vouchers</h1>
-          <label className="flex items-center gap-2 text-sm">Shopping country
-            <select className="h-10 rounded-xl border bg-white px-3" value={market} onChange={event => {
-              if (isCatalogueMarket(event.target.value)) setCatalogueMarket(event.target.value);
-            }}>
-              {Object.entries(catalogueMarkets).map(([code, item]) => <option key={code} value={code}>{item.label}</option>)}
-            </select>
-          </label>
-        </div>
+        <h1 className="text-xl font-semibold">{label} gift vouchers</h1>
         {!clientId ? <a href="/login?redirect=/brands">Sign in to view {label} vouchers</a>
           : markets.isPending ? <p role="status">Checking {label} catalogue access…</p>
           : markets.data?.includes(market) ? (
@@ -418,32 +409,7 @@ function IndiaBrands() {
   });
   const sitMarkets = allSitMarkets.filter(country => country !== "AE");
   const activeSitCountry = clientId && sitCountry && sitMarkets.includes(sitCountry) ? sitCountry : undefined;
-  const [savedMarket, setSavedMarket] = useState("IN");
-  const { data: markets = [] } = useQuery({
-    queryKey: ["catalogue-markets", clientId],
-    queryFn: async () => (await brandApi.get<string[]>("/v1/catalogue/markets")).data,
-    retry: false,
-  });
-  const otherMarkets = [...new Set([...markets, ...allSitMarkets])].filter(country => country !== "IN");
-  const market = otherMarkets.includes(savedMarket) ? savedMarket : "IN";
-  const marketSelector = otherMarkets.length > 0 && (
-    <label className="flex items-center gap-3 text-sm font-medium">
-      Country
-      <select
-        className="rounded-lg border bg-white px-3 py-2"
-        value={market}
-        onChange={(event) => {
-          const country = event.target.value;
-          if (isCatalogueMarket(country)) setCatalogueMarket(country);
-          else setSavedMarket(country);
-        }}
-      >
-        {["IN", ...otherMarkets].map((country) => (
-          <option key={country} value={country}>{marketNames[country]}</option>
-        ))}
-      </select>
-    </label>
-  );
+  const market = "IN";
   const enableBrandSearchUI = false;
   const [searchQuery, setSearchQuery] = useState("");
   const [submittedSearchQuery, setSubmittedSearchQuery] = useState("");
@@ -1163,8 +1129,7 @@ const handleVoucherSelect = (voucher: TopBrandVoucher) => {
             </>
           ) : (
             <>
-              {marketSelector}
-              {sitEntry}
+            {sitEntry}
               <h1 className="text-xl font-semibold">{marketNames[market]} gift vouchers</h1>
               <MarketBrandList key={market} country={market} clientId={clientId} />
             </>
@@ -1219,7 +1184,6 @@ const handleVoucherSelect = (voucher: TopBrandVoucher) => {
 
       <main className="flex-1">
         {sitEntry && <div className="bg-white px-4 py-2">{sitEntry}</div>}
-        {marketSelector && <div className="bg-white px-4 py-2">{marketSelector}</div>}
         {/* HEADER BAR */}
         <header
           className="flex items-center justify-between px-4 py-3 bg-white border-b border-gray-100"

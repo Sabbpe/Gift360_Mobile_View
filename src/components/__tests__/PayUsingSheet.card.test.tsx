@@ -7,6 +7,10 @@ import { redirectCardPayment } from "@/lib/cardPaymentReturn";
 
 vi.mock("@/api/orderApi", () => ({ fetchOrderDetails: vi.fn() }));
 vi.mock("@/lib/cardPaymentReturn", () => ({ redirectCardPayment: vi.fn() }));
+// Render canvas-only amount text as accessible text for this component test.
+vi.mock("@/components/CanvasText", () => ({
+  default: ({ value }: { value: string }) => value,
+}));
 
 vi.mock("@/hooks/useUpiIntentPayment", () => ({
   useUpiIntentPayment: () => ({ phase: "idle", stop: () => {} }),
