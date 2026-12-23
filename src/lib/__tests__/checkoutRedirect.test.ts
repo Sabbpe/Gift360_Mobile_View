@@ -19,7 +19,7 @@ it("builds the hosted checkout URL with order, token and amount", () => {
     101.77,
   );
   expect(url).toBe(
-    "https://checkoutuat.sabbpe.com/?orderNumber=ORD-1&checkoutToken=cGF5bG9hZA.sig&amount=101.77",
+    "https://checkoutuat.sabbpe.com/?orderNumber=ORD-1&checkoutToken=cGF5bG9hZA.sig&amount=101.77&demo=1",
   );
 });
 
