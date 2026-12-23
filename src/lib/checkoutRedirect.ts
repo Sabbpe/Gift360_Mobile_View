@@ -13,7 +13,7 @@ export interface CheckoutTokenResponse {
   expiresAt: number;
 }
 
-/** ?orderNumber=…&checkoutToken=…&amount=… — the amount the customer selected. */
+/** ?orderNumber=…&checkoutToken=…&amount=…&demo=1 — the amount the customer selected. */
 export function buildCheckoutUrl(
   baseUrl: string,
   orderNumber: string,
@@ -24,6 +24,8 @@ export function buildCheckoutUrl(
   url.searchParams.set("orderNumber", orderNumber);
   url.searchParams.set("checkoutToken", checkoutToken);
   url.searchParams.set("amount", String(amount));
+  // demo=1: go straight into the checkout flow (no "uat design preview" page).
+  url.searchParams.set("demo", "1");
   return url.toString();
 }
 

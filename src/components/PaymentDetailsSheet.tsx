@@ -191,6 +191,11 @@ export default function PaymentDetailsSheet({
   const [choosingPreference, setChoosingPreference] = useState(false);
   const [preferredPayment, setPreferredPayment] = useState<PaymentPreference>();
   const [payMode, setPayMode] = useState<PayMode | null>(null);
+  // Disabled: Buy Now goes straight to the hosted checkout (checkoutuat)
+  // with the signed checkoutToken — the in-app "How do you want to pay?"
+  // chooser and the cash payment panel are kept below but not rendered.
+  // Flip to true to restore the old in-app panels.
+  const SHOW_IN_APP_PAY_PANEL = false;
 
   // Cashback-points (wallet) redemption — same hook Cart uses; the query is
   // shared/cached (["wallet", clientId]) with Header/Home, so opening this
@@ -878,6 +883,13 @@ const scBalance = useStoredSuperCoinBalance(user?.clientId, user?.mobile);
       setScRemoveConfirmOpen(true);
       return;
     }
+    if (next === "cashbackWallet") {
+      // Cash leg goes straight to the hosted checkout; the in-app chooser and
+      // cash panel stay disabled (SHOW_IN_APP_PAY_PANEL = false).
+      setPayPanelOpen(false);
+      void handlePayUsingPressed();
+      return;
+    }
     setPayMode(next);
   };
 
@@ -1018,12 +1030,20 @@ const scBalance = useStoredSuperCoinBalance(user?.clientId, user?.mobile);
       window.setTimeout(() => navigate("/login"), 1500);
       return;
     }
-    // Sticky like Cart's rewardMode: if coins are already on hold, reopen
-    // straight into SuperCoins mode instead of the chooser (resetting to
-    // the chooser would trip the mode-change unhold above).
-    setPayMode(scAuthorized ? "superCoins" : null);
+    // Coins already on hold: reopen straight into SuperCoins mode so the hold
+    // stays attached to the payment (its panel is still enabled).
+    if (scAuthorized) {
+      setPayMode("superCoins");
+      setScPreviewOff(false);
+      setPayPanelOpen(true);
+      return;
+    }
+    // Direct to the hosted checkout: skip the in-app chooser and payment
+    // panel entirely (SHOW_IN_APP_PAY_PANEL = false). handlePayUsingPressed →
+    // doPay("CHOOSE") creates/validates the order and redirects with the
+    // signed checkoutToken + server amount (+ demo=1).
     setScPreviewOff(false);
-    setPayPanelOpen(true);
+    void handlePayUsingPressed();
   };
 
   if (!isMounted) return null;
@@ -1642,7 +1662,7 @@ const scBalance = useStoredSuperCoinBalance(user?.clientId, user?.mobile);
                 </p>
               )}
 
-              {!payMode && (
+              {!payMode && SHOW_IN_APP_PAY_PANEL && (
                 <div className="space-y-3">
                   <button
                     type="button"
@@ -1694,7 +1714,7 @@ const scBalance = useStoredSuperCoinBalance(user?.clientId, user?.mobile);
                 </div>
               )}
 
-              {payMode === "cashbackWallet" && (
+              {payMode === "cashbackWallet" && SHOW_IN_APP_PAY_PANEL && (
                 <div className="space-y-3">
                   <button
                     type="button"
