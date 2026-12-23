@@ -14,7 +14,7 @@ import { useBackendPaymentInitiation } from "@/hooks/useBackendPaymentInitiation
 import { useValidateOrder } from "@/hooks/useValidateOrder";
 import { usePaymentMethodFees } from "@/hooks/usePaymentMethodFees";
 import { useLocation } from "wouter";
-import { redirectToCheckout } from "@/lib/checkoutRedirect";
+import { openHostedCheckout, defaultCheckoutHandlers } from "@/lib/checkoutRedirect";
 import { CONVERT_COINS_PATH, isScOnlyBrand } from "@/lib/scOnlyBrands";
 
 
@@ -298,18 +298,16 @@ const validateOrder = (orderNumber: string, totalAmount: number, choice: "EASEBU
           return;
         }
         console.log("Payment required. Amount:", validationResponse.amountToPay);
-        // Cash orders go to the hosted checkout; the backend signs the payable
-        // (cash + fee + GST) in the token. Fall back to the in-app flow if the
-        // token could not be fetched.
-        const amountHint = validationResponse.amountToPay || totalAmount;
+        // Cash orders open the embedded hosted checkout; fall back to the
+        // in-app flow if the token or loader is unavailable.
         if (choice === "CHOOSE") {
-          void redirectToCheckout(orderNumber, amountHint).then((redirected) => {
-            if (!redirected) setPayUsingOrder(orderNumber);
+          void openHostedCheckout(orderNumber, defaultCheckoutHandlers(toast)).then((opened) => {
+            if (!opened) setPayUsingOrder(orderNumber);
           });
           return;
         }
-        void redirectToCheckout(orderNumber, amountHint).then((redirected) => {
-          if (!redirected) initiateBackendPaymentNow(orderNumber);
+        void openHostedCheckout(orderNumber, defaultCheckoutHandlers(toast)).then((opened) => {
+          if (!opened) initiateBackendPaymentNow(orderNumber);
         });
       },
       onError: (error: any) => {
