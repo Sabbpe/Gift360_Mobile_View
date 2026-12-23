@@ -11,7 +11,7 @@ import { useCreateOrder } from "@/hooks/useCreateOrder";
 import { useValidateOrder } from "@/hooks/useValidateOrder";
 import { useBackendPaymentInitiation } from "@/hooks/useBackendPaymentInitiation";
 import { usePaymentMethodFees, computeMethodFee, computePayableWithFee, computePlatformFeeGst } from "@/hooks/usePaymentMethodFees";
-import { redirectToCheckout } from "@/lib/checkoutRedirect";
+import { openHostedCheckout, defaultCheckoutHandlers } from "@/lib/checkoutRedirect";
 import PayUsingSheet, { preferenceLabel, type PaymentPreference, type ValidatedPayment } from "@/components/PayUsingSheet";
 import { inlineCardCheckoutUrl } from "@/components/InlineCardCheckout";
 import PayUsingField, { payMethodSubtext } from "@/components/PayUsingField";
@@ -749,8 +749,8 @@ const scBalance = useStoredSuperCoinBalance(user?.clientId, user?.mobile);
         // payable (cash + fee + GST) in the token. SuperCoin / coins flows keep
         // the in-app sheet so the hold stays attached to the payment.
         if (choice !== "COINS" && superCoinDeduction <= 0 && !preference) {
-          const redirected = await redirectToCheckout(orderNumber, displayTotal);
-          if (redirected) return;
+          const opened = await openHostedCheckout(orderNumber, defaultCheckoutHandlers(toast));
+          if (opened) return;
         }
 
         if (choice === 'CHOOSE') {
@@ -1040,8 +1040,8 @@ const scBalance = useStoredSuperCoinBalance(user?.clientId, user?.mobile);
     }
     // Direct to the hosted checkout: skip the in-app chooser and payment
     // panel entirely (SHOW_IN_APP_PAY_PANEL = false). handlePayUsingPressed →
-    // doPay("CHOOSE") creates/validates the order and redirects with the
-    // signed checkoutToken + server amount (+ demo=1).
+    // doPay("CHOOSE") creates/validates the order, then opens the embedded
+    // SabbPeCheckout modal with the signed checkoutToken.
     setScPreviewOff(false);
     void handlePayUsingPressed();
   };
