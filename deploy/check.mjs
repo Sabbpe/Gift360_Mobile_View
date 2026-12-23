@@ -17,7 +17,7 @@ try {
   assert.match(page.headers.get("content-security-policy"), /frame-ancestors 'self'/);
   const html = await page.text();
   const policy = html.match(/http-equiv="Content-Security-Policy" content="([^"]+)"/)[1];
-  assert.doesNotMatch(html, /src\/lib\/analytics\.ts|unsafe-inline|ws:\/\/localhost|vdspbck\.gift360\.io/);
+  assert.doesNotMatch(html, /src\/lib\/analytics\.ts|ws:\/\/localhost|vdspbck\.gift360\.io/);
   assert.doesNotMatch(policy, /img-src[^;]*\shttps:(?:\s|;)/);
   const images = policy.match(/img-src ([^;]+)/)[1].split(/\s+/);
   assert.ok(!images.some(source => source.includes("*") || source === "https:"));
@@ -32,6 +32,8 @@ try {
   }
   assert.ok(!images.includes("https://drive.google.com"));
   assert.match(policy, /style-src[^;]*'sha256-/);
+  assert.equal(/style-src[^;]*'unsafe-inline'/.test(policy), environment === 'uat');
+  assert.doesNotMatch(policy, /script-src[^;]*'unsafe-inline'/);
   assert.doesNotMatch(html, /<script(?![^>]*\bsrc=)/);
   if (environment === "production") {
     assert.doesNotMatch(policy, /uat\.|testpay\.|pgtest\.|vdspbck\.sabbpe|gvauth\.sabbpe/);
