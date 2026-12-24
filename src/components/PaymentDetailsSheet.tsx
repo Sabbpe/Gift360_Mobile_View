@@ -10,7 +10,7 @@ import { useToast } from "@/hooks/use-toast";
 import { useCreateOrder } from "@/hooks/useCreateOrder";
 import { useValidateOrder } from "@/hooks/useValidateOrder";
 import { useBackendPaymentInitiation } from "@/hooks/useBackendPaymentInitiation";
-import { usePaymentMethodFees, computeMethodFee, computePayableWithFee, computePlatformFeeGst } from "@/hooks/usePaymentMethodFees";
+import { usePaymentMethodFees, computeMethodFee, computePayableWithFee, computePlatformFeeGstSplit } from "@/hooks/usePaymentMethodFees";
 import { openHostedCheckout, defaultCheckoutHandlers } from "@/lib/checkoutRedirect";
 import PayUsingSheet, { preferenceLabel, type PaymentPreference, type ValidatedPayment } from "@/components/PayUsingSheet";
 import { inlineCardCheckoutUrl } from "@/components/InlineCardCheckout";
@@ -383,7 +383,7 @@ const scBalance = useStoredSuperCoinBalance(user?.clientId, user?.mobile);
   const displayFee = useMethodFee
     ? computeMethodFee(activePaymentMethod, displayCash)
     : Number(Math.min(subtotal * FEE_PERCENT, FEE_MAX).toFixed(2));
-  const displayFeeGst = computePlatformFeeGst(displayFee);
+  const { cgst: displayFeeCgst, sgst: displayFeeSgst } = computePlatformFeeGstSplit(displayFee);
   const displayTotal = computePayableWithFee(displayCash, displayFee);
   // 100%-share brand and the coins chosen cover the whole price: offer a
   // coins-only purchase instead of the (then disabled) "Pay ₹0.00" button.
@@ -1788,12 +1788,20 @@ const scBalance = useStoredSuperCoinBalance(user?.clientId, user?.mobile);
                       </span>
                     </div>
                     {displayFee > 0 && (
-                      <div className="flex items-center justify-between">
-                        <span className="text-[#6B7280]">GST @18% on platform fee</span>
-                        <span className="font-medium tabular-nums text-[#111827]">
-                          ₹{displayFeeGst.toFixed(2)}
-                        </span>
-                      </div>
+                      <>
+                        <div className="flex items-center justify-between">
+                          <span className="text-[#6B7280]">CGST @9% on platform fee</span>
+                          <span className="font-medium tabular-nums text-[#111827]">
+                            ₹{displayFeeCgst.toFixed(2)}
+                          </span>
+                        </div>
+                        <div className="flex items-center justify-between">
+                          <span className="text-[#6B7280]">SGST @9% on platform fee</span>
+                          <span className="font-medium tabular-nums text-[#111827]">
+                            ₹{displayFeeSgst.toFixed(2)}
+                          </span>
+                        </div>
+                      </>
                     )}
                   </div>
 
@@ -1963,12 +1971,20 @@ const scBalance = useStoredSuperCoinBalance(user?.clientId, user?.mobile);
                       </span>
                     </div>
                     {displayFee > 0 && (
-                      <div className="flex items-center justify-between">
-                        <span className="text-[#6B7280]">GST @18% on platform fee</span>
-                        <span className="font-medium tabular-nums text-[#111827]">
-                          ₹{displayFeeGst.toFixed(2)}
-                        </span>
-                      </div>
+                      <>
+                        <div className="flex items-center justify-between">
+                          <span className="text-[#6B7280]">CGST @9% on platform fee</span>
+                          <span className="font-medium tabular-nums text-[#111827]">
+                            ₹{displayFeeCgst.toFixed(2)}
+                          </span>
+                        </div>
+                        <div className="flex items-center justify-between">
+                          <span className="text-[#6B7280]">SGST @9% on platform fee</span>
+                          <span className="font-medium tabular-nums text-[#111827]">
+                            ₹{displayFeeSgst.toFixed(2)}
+                          </span>
+                        </div>
+                      </>
                     )}
                   </div>
 

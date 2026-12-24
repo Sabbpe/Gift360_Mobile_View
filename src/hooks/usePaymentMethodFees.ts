@@ -64,3 +64,17 @@ export const computePayableWithFee = (cashAmount: number, fee: number): number =
   const safeFee = fee > 0 ? fee : 0;
   return Math.round((cash + safeFee + computePlatformFeeGst(safeFee)) * 100) / 100;
 };
+
+/**
+ * CGST 9% + SGST 9% split of the GST on the platform fee — same split the
+ * backend puts on the purchase invoice (total GST halved, remainder to SGST).
+ */
+export const computePlatformFeeGstSplit = (
+  fee: number,
+): { cgst: number; sgst: number; total: number } => {
+  const total = computePlatformFeeGst(fee);
+  if (!(total > 0)) return { cgst: 0, sgst: 0, total: 0 };
+  const cgst = Math.round(total * 50) / 100;
+  const sgst = Math.round((total - cgst) * 100) / 100;
+  return { cgst, sgst, total };
+};

@@ -16,7 +16,7 @@ import { Input } from "@/components/ui/input";
 import { Minus, Plus, Trash2, ShoppingBag, Ticket, CreditCard, CalendarDays, Loader2, Sparkles, Check, Clock } from "lucide-react";
 import { useExternalScript } from "@/hooks/useExternalScript";
 import { fetchPlatformFeeConfig } from "@/api/brandsApi";
-import { usePaymentMethodFees, computeMethodFee, computePayableWithFee, computePlatformFeeGst } from "@/hooks/usePaymentMethodFees";
+import { usePaymentMethodFees, computeMethodFee, computePayableWithFee, computePlatformFeeGstSplit } from "@/hooks/usePaymentMethodFees";
 import { useSuperCoinEarnEstimate } from "@/hooks/useSuperCoinEarnEstimate";
 import PayUsingSheet, { preferenceLabel, type PaymentPreference, type ValidatedPayment } from "@/components/PayUsingSheet";
 import { inlineCardCheckoutUrl } from "@/components/InlineCardCheckout";
@@ -1430,7 +1430,7 @@ const scBalance = useStoredSuperCoinBalance(user?.clientId, user?.mobile);
   const displayFee = useMethodFee
     ? computeMethodFee(activePaymentMethod, displayCash)
     : Number(Math.min(subtotal * FEE_PERCENT, FEE_MAX).toFixed(2));
-  const displayFeeGst = computePlatformFeeGst(displayFee);
+  const { cgst: displayFeeCgst, sgst: displayFeeSgst } = computePlatformFeeGstSplit(displayFee);
   const displayTotal = computePayableWithFee(displayCash, displayFee);
   const redeemLabel = inSuperCoinMode && !allItemsSuperCoinExcluded ? "SuperCoins to redeem" : "Cashback points to redeem";
   const earnEstimate = useSuperCoinEarnEstimate(
@@ -2699,10 +2699,16 @@ const scBalance = useStoredSuperCoinBalance(user?.clientId, user?.mobile);
           <span className="font-medium cart-text-primary tabular-nums">₹{displayFee.toFixed(2)}</span>
         </div>
         {displayFee > 0 && (
-          <div className="flex items-center justify-between">
-            <span className="cart-text-secondary">GST @18% on platform fee</span>
-            <span className="font-medium cart-text-primary tabular-nums">₹{displayFeeGst.toFixed(2)}</span>
-          </div>
+          <>
+            <div className="flex items-center justify-between">
+              <span className="cart-text-secondary">CGST @9% on platform fee</span>
+              <span className="font-medium cart-text-primary tabular-nums">₹{displayFeeCgst.toFixed(2)}</span>
+            </div>
+            <div className="flex items-center justify-between">
+              <span className="cart-text-secondary">SGST @9% on platform fee</span>
+              <span className="font-medium cart-text-primary tabular-nums">₹{displayFeeSgst.toFixed(2)}</span>
+            </div>
+          </>
         )}
       </div>
 
