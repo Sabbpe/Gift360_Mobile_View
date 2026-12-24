@@ -3,9 +3,6 @@ import react from "@vitejs/plugin-react-swc";
 import { checkoutSecurity } from "./webSecurity";
 import { thirdPartyNotices } from "./thirdPartyNotices";
 import path from "path";
-const devPort = parseInt(process.env.VITE_PORT || "7789", 10);
-const apiProxyTarget = process.env.VITE_API_PROXY_TARGET || "http://127.0.0.1:8082";
-
 export default defineConfig({
   appType: "spa",
   plugins: [checkoutSecurity(), react(), thirdPartyNotices()],
@@ -20,17 +17,11 @@ export default defineConfig({
   },
   server: {
     host: "0.0.0.0",
-    port: devPort,
-    proxy: {
-      "/api": {
-        target: apiProxyTarget,
-        changeOrigin: true,
-      },
-    },
+    port: parseInt(process.env.VITE_PORT || "7788")
   },
   preview: {
     host: "0.0.0.0",
-    port: devPort,
+    port: parseInt(process.env.VITE_PORT || "7788"),
     allowedHosts: ["gift360.io", "www.gift360.io", "uat.gift360.io"],
   },
 });
