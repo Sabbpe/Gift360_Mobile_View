@@ -1211,12 +1211,12 @@ export default function OrderCheckout() {
         {PLATFORM_FEE > 0 && (
           <>
             <div className="flex items-center justify-between">
-              <span className="text-sm sm:text-base cart-text-secondary">CGST @9% on platform fee</span>
-              <span className="font-medium text-sm sm:text-base cart-text-primary">₹{platformFeeCgst.toFixed(2)}</span>
+              <span className="text-xs sm:text-sm cart-text-secondary">CGST @9% on platform fee</span>
+              <span className="text-xs sm:text-sm font-medium cart-text-primary">₹{platformFeeCgst.toFixed(2)}</span>
             </div>
             <div className="flex items-center justify-between">
-              <span className="text-sm sm:text-base cart-text-secondary">SGST @9% on platform fee</span>
-              <span className="font-medium text-sm sm:text-base cart-text-primary">₹{platformFeeSgst.toFixed(2)}</span>
+              <span className="text-xs sm:text-sm cart-text-secondary">SGST @9% on platform fee</span>
+              <span className="text-xs sm:text-sm font-medium cart-text-primary">₹{platformFeeSgst.toFixed(2)}</span>
             </div>
           </>
         )}

@@ -12,7 +12,12 @@ import { useAuthContext } from "@/contexts/AuthContext";
 import { useCreateOrder } from "@/hooks/useCreateOrder";
 import { useBackendPaymentInitiation } from "@/hooks/useBackendPaymentInitiation";
 import { useValidateOrder } from "@/hooks/useValidateOrder";
-import { usePaymentMethodFees } from "@/hooks/usePaymentMethodFees";
+import {
+  computeMethodFee,
+  computePayableWithFee,
+  computePlatformFeeGstSplit,
+  usePaymentMethodFees,
+} from "@/hooks/usePaymentMethodFees";
 import { useLocation } from "wouter";
 import { openHostedCheckout, defaultCheckoutHandlers } from "@/lib/checkoutRedirect";
 import { CONVERT_COINS_PATH, isScOnlyBrand } from "@/lib/scOnlyBrands";
@@ -129,6 +134,15 @@ if (isFixedType && brandDetails?.DenominationList?.length > 0) {
     }
     return false;
   };
+
+  const quickBuyCashAmount = Number(amount) * quantity;
+  const quickBuyFee = activePaymentMethod
+    ? computeMethodFee(activePaymentMethod, quickBuyCashAmount)
+    : null;
+  const quickBuyGst = computePlatformFeeGstSplit(quickBuyFee ?? 0);
+  const quickBuyPayable = quickBuyFee == null
+    ? null
+    : computePayableWithFee(quickBuyCashAmount, quickBuyFee);
 
   const handleAddToCart = () => {
     if (!isValidAmount()) {
@@ -519,11 +533,38 @@ const isProcessing =
 
             {/* Total Amount */}
             {isValidAmount() && (
-              <div className="bg-primary/10 border border-primary/20 p-4 rounded-lg">
+              <div className="bg-primary/10 border border-primary/20 p-4 rounded-lg space-y-2">
                 <div className="flex items-center justify-between">
-                  <span className="text-sm text-muted-foreground">Total Amount</span>
-                  <span className="text-2xl font-bold text-primary">
-                    ₹{(Number(amount) * quantity).toLocaleString()}
+                  <span className="text-sm text-muted-foreground">Voucher amount</span>
+                  <span className="text-sm font-semibold text-primary">
+                    ₹{quickBuyCashAmount.toFixed(2)}
+                  </span>
+                </div>
+                {quickBuyFee != null && activePaymentMethod && (
+                  <>
+                    <p className="text-[11px] font-medium text-muted-foreground">
+                      Estimated breakdown for {activePaymentMethod.label}
+                    </p>
+                    <div className="flex items-center justify-between text-xs">
+                      <span className="text-muted-foreground">Platform fee</span>
+                      <span className="font-medium tabular-nums">₹{quickBuyFee.toFixed(2)}</span>
+                    </div>
+                    <div className="flex items-center justify-between text-xs">
+                      <span className="text-muted-foreground">CGST @9% on platform fee</span>
+                      <span className="font-medium tabular-nums">₹{quickBuyGst.cgst.toFixed(2)}</span>
+                    </div>
+                    <div className="flex items-center justify-between text-xs">
+                      <span className="text-muted-foreground">SGST @9% on platform fee</span>
+                      <span className="font-medium tabular-nums">₹{quickBuyGst.sgst.toFixed(2)}</span>
+                    </div>
+                  </>
+                )}
+                <div className="flex items-center justify-between border-t border-primary/20 pt-2">
+                  <span className="text-sm font-semibold text-muted-foreground">
+                    {quickBuyPayable == null ? "Total Amount" : "Estimated total payable"}
+                  </span>
+                  <span className="text-xl font-bold text-primary">
+                    ₹{(quickBuyPayable ?? quickBuyCashAmount).toFixed(2)}
                   </span>
                 </div>
               </div>
@@ -550,7 +591,7 @@ const isProcessing =
   <PayUsingField
     label={activePaymentMethod?.label ?? "UPI"}
     subtext={payMethodSubtext(activePaymentMethod?.code)}
-    amountLabel={isValidAmount() ? `Pay ₹${(Number(amount) * quantity).toFixed(2)}` : "Pay Now"}
+    amountLabel={isValidAmount() ? `Pay ₹${(quickBuyPayable ?? quickBuyCashAmount).toFixed(2)}` : "Pay Now"}
     onClick={() => handlePayNow("CHOOSE")}
     disabled={isProcessing || !isValidAmount()}
     loading={isProcessing}

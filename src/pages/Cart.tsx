@@ -2701,12 +2701,12 @@ const scBalance = useStoredSuperCoinBalance(user?.clientId, user?.mobile);
         {displayFee > 0 && (
           <>
             <div className="flex items-center justify-between">
-              <span className="cart-text-secondary">CGST @9% on platform fee</span>
-              <span className="font-medium cart-text-primary tabular-nums">₹{displayFeeCgst.toFixed(2)}</span>
+              <span className="text-xs cart-text-secondary">CGST @9% on platform fee</span>
+              <span className="text-xs font-medium cart-text-primary tabular-nums">₹{displayFeeCgst.toFixed(2)}</span>
             </div>
             <div className="flex items-center justify-between">
-              <span className="cart-text-secondary">SGST @9% on platform fee</span>
-              <span className="font-medium cart-text-primary tabular-nums">₹{displayFeeSgst.toFixed(2)}</span>
+              <span className="text-xs cart-text-secondary">SGST @9% on platform fee</span>
+              <span className="text-xs font-medium cart-text-primary tabular-nums">₹{displayFeeSgst.toFixed(2)}</span>
             </div>
           </>
         )}
