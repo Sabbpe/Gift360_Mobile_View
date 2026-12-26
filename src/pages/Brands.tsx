@@ -112,8 +112,7 @@ function SitSelection({ brand, productPath, country, clientId }: {
     currency: brand.currency_code,
   }).resolvedOptions().maximumFractionDigits;
   const denominationStep = Math.pow(10, -currencyPrecision);
-  const available = brand.brand_code?.toUpperCase() !== "DISABLEDSTS"
-    && brand.availability?.toLowerCase() === "online" && Number.isInteger(stock) && stock > 0
+  const available = brand.availability?.toLowerCase() === "online" && Number.isInteger(stock) && stock > 0
     && brand.provider_currency_code === brand.currency_code;
 
   if (!available || (!range && (!fixed || !denominations.length))) {
